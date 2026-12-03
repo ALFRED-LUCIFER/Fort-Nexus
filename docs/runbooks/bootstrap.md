@@ -77,7 +77,7 @@ Install the GitHub App on **one test repository** only (github-setup.md §3). Pi
 
 ## 10. Only then
 
-Add more repositories to the installation, then read-only business data.
+Add more repositories to the installation.
 
 ## Updating
 

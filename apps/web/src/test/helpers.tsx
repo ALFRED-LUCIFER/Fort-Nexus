@@ -92,7 +92,7 @@ export class FakeEventSource {
 
 /**
  * A screen `width` px wide for `useMedia`: answers `(min-width: Nrem)` queries (16px rem). Without it, jsdom has no
- * matchMedia and the app lays out as a desktop without the docked Cofounder panel.
+ * matchMedia and the app lays out as a desktop.
  */
 export function setViewport(width: number) {
   vi.stubGlobal(
@@ -109,7 +109,7 @@ export function setViewport(width: number) {
   );
 }
 
-/** The app at `path` (`/` is Today; `area=` picks another page), with a memory history and no query retries. */
+/** The app at `path` (`/` is Code; `area=` picks another page), with a memory history and no query retries. */
 export function renderApp(path: string) {
   const { router, queryClient } = createApp(createMemoryHistory({ initialEntries: [path] }));
   queryClient.setDefaultOptions({ queries: { retry: false } });

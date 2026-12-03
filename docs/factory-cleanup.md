@@ -28,6 +28,8 @@ Talk (conversations, proposals), voice, the Cofounder panel and update whispers/
 
 Also removed: their contracts (`packages/contracts`), tests, runbooks (`business-connector`, `claude-cloud`, `n8n`, `push`, `voice`, `web-search`), specs (`cloud-handoff`, `cofounder-wave`, `p1-wave-1..5`, `today-and-areas`), `p1-*` and `ops-wave` kickoff docs, the Cofounder design file, and the config/env for them (`NEXUS_SEARCH_FILE`, `NEXUS_VOICE_FILE`, `NEXUS_PUSH_FILE`, `NEXUS_CLAUDE_CLOUD_FILE`, `NEXUS_CONNECTORS_DIR`).
 
+Also removed in the recheck: unused deps (`web-push`, `@mozilla/readability`, `fast-xml-parser`, `linkedom`), the `plan:` idempotency-key namespace, the cloud-handoff PR lookup, dead audit target types, and research/Talk wording in runbooks and comments.
+
 Setup checklist: `WEB_SEARCH` and `CLAUDE_CLOUD` steps are gone. The checklist and the repository-attention list moved from Today onto the Code page.
 
 ## Database — read before deploying

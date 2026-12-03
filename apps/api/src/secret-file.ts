@@ -3,7 +3,7 @@ import type { z } from "zod";
 import { HttpError } from "./errors.ts";
 
 /**
- * Reads a provider key file on the home machine (ai.json, search.json, voice.json): a regular file, mode 0600, owned
+ * Reads a provider key file on the home machine (ai.json): a regular file, mode 0600, owned
  * by the API user, strict JSON matching `schema`. Read on every call, so rotating a key needs no restart. Missing or
  * unusable → 409 naming the file and runbook; no message ever includes the file's content (it holds a key).
  */

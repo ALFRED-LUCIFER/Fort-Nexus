@@ -295,10 +295,9 @@ describe("repo drawer details (FR-GH-05)", () => {
   });
 });
 
-describe("Home: setup checklist and repositories", () => {
+describe("Code page: setup checklist and repositories", () => {
   const home = (extra: Parameters<typeof mockFetch>[0] = {}) =>
     app({
-      "GET /v1/research/opportunities": () => json({ items: [] }),
       "GET /v1/setup": () => json(NOT_READY),
       ...extra,
     });

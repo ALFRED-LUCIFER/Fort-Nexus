@@ -14,25 +14,8 @@ export type AuditEntry = {
     | "project"
     | "workspace"
     | "notification"
-    | "research_watchlist"
-    | "research_run"
-    | "research_domain"
-    | "research_opportunity"
-    | "research_deep_dive"
-    | "connector"
-    | "conversation"
-    | "action_proposal"
-    | "monitored_app"
-    | "incident"
-    | "automation_client"
-    | "automation_run"
     | "agent_profile"
-    | "plan"
-    | "job_draft"
-    | "voice"
-    | "cloud_handoff"
-    | "push_device"
-    | "notification_preferences";
+    | "job_draft";
   resourceId: string;
   correlationId: string;
   outcome?: "SUCCEEDED" | "DENIED" | "FAILED";
