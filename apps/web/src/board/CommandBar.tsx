@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { getRouteApi } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   DIAGNOSTIC_TIMEOUT_MS,
@@ -9,65 +8,13 @@ import {
 } from "@nexus/contracts";
 import { api, keys } from "../lib/api.ts";
 import { preferredRunner } from "../lib/queries.ts";
-import { AiError } from "./aiInference.tsx";
 import { jobTextProblem, useCreateJobDraft } from "./newJob.tsx";
-import { useCreatePlan } from "./plans.tsx";
-import { useScope } from "./scope.tsx";
-import { talkBlocked, withTranscript } from "./Talk.tsx";
-import { MicButton, VoiceHud, VoiceProblems, micScopeBlock, usePushToTalk } from "./voice.tsx";
 
-const route = getRouteApi("/");
-
-const MODES = ["Ask", "Plan", "Execute"] as const;
-type Mode = (typeof MODES)[number];
 const DIAGNOSTIC_TIMEOUT_S = DIAGNOSTIC_TIMEOUT_MS / 1000;
 
-const seg = (on: boolean) =>
-  `rounded-[9px] px-[11px] py-[9px] text-[12px] font-medium leading-none ${on ? "bg-glass2 text-ink shadow-[0_1px_3px_rgba(0,0,0,.12)]" : "text-ink3"}`;
-
-type Question = { text: string; projectId: string; key: string; threadId?: string };
-
 /**
- * Ask: a new Talk thread in the current project with the typed text as its first turn, then the thread opens. A retry
- * of the same question reuses its thread and Idempotency-Key, so it is stored and answered once.
- */
-function useAsk(onOpened: () => void) {
-  const scope = useScope();
-  const navigate = route.useNavigate();
-  const queryClient = useQueryClient();
-  const [question, setQuestion] = useState<Question | null>(null);
-  const mutation = useMutation({
-    mutationFn: async (q: Question) => {
-      const threadId = q.threadId ?? (await api.createThread({ projectId: q.projectId })).id;
-      setQuestion({ ...q, threadId });
-      await api.postTurn(threadId, q.text, q.key);
-      return threadId;
-    },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: keys.threads }),
-    onSuccess: (threadId) => {
-      setQuestion(null);
-      onOpened();
-      void navigate({ search: { ...scope.keep, drawer: `talk:${threadId}` } });
-    },
-  });
-  const blocked = talkBlocked(scope);
-  const projectId = scope.project?.id;
-  return {
-    blocked,
-    pending: mutation.isPending,
-    error: mutation.error,
-    ask: (text: string) => {
-      if (blocked || !projectId || !text || mutation.isPending) return;
-      const same = question?.text === text && question.projectId === projectId;
-      mutation.mutate(same ? question : { text, projectId, key: crypto.randomUUID() });
-    },
-  };
-}
-
-/**
- * Command bar (top centre). Under it, in one column: `children` (status banners), then the Execute panel, the Ask
- * status or the Plan status (Plan drafts a plan from the typed goal and opens it). Execute with text drafts a job
- * (as New job does) and opens its draft; Execute with no text shows the runner diagnostic preview.
+ * Command bar (top centre). Under it, in one column: `children` (status banners), then the Execute panel. Text
+ * drafts a job (as New job does) and opens its draft; no text shows the runner diagnostic preview.
  */
 export function CommandBar({
   runners,
@@ -84,44 +31,31 @@ export function CommandBar({
   children?: ReactNode;
 }) {
   const [text, setText] = useState("");
-  const [mode, setMode] = useState<Mode>("Execute");
-  const [panel, setPanel] = useState<"preview" | "job" | "plan" | "ask" | null>(null);
+  const [panel, setPanel] = useState<"preview" | "job" | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const done = () => {
     setPanel(null);
     setText("");
   };
-  const asking = useAsk(done);
-  const planning = useCreatePlan(done);
   const drafting = useCreateJobDraft(done);
-  const scope = useScope();
-  // The mic records into the current project; the words only fill the command for the owner to read and run.
-  const ptt = usePushToTalk(scope.project?.id);
-  const onTranscript = (words: string) => {
-    setText((t) => withTranscript(t, words));
-    inputRef.current?.focus();
-  };
-
   const close = () => {
     setPanel(null);
     inputRef.current?.focus();
   };
   const typed = text.trim();
   const submit = () => {
-    setPanel(mode === "Execute" ? (typed ? "job" : "preview") : mode === "Ask" ? "ask" : "plan");
-    if (mode === "Execute" && typed) drafting.create(typed);
-    if (mode === "Ask") asking.ask(typed);
-    if (mode === "Plan") planning.create(typed);
+    setPanel(typed ? "job" : "preview");
+    if (typed) drafting.create(typed);
   };
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter") submit();
     if (e.key === "Escape") setPanel(null);
   };
 
-  const action = mode === "Execute" ? (typed ? "Draft job" : "Preview") : mode;
+  const action = typed ? "Draft job" : "Preview";
 
   // The bar sizes itself to its own width (a container), not the screen's: on a phone it has a row to itself, on a
-  // tablet it shares the header. A narrow bar picks the mode in a native select and shows the action as an arrow.
+  // tablet it shares the header. A narrow bar shows the action as an arrow.
   return (
     <div className="@container relative mx-auto max-w-[780px] min-w-0 flex-[1_1_0]">
       <div className="glass2 pointer-events-auto flex h-[52px] items-center gap-1.5 rounded-[18px] pr-1.5 pl-4 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-teal @sm:gap-2">
@@ -131,37 +65,9 @@ export function CommandBar({
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={onKey}
-          placeholder="Ask, plan or run anything on your home machine…"
+          placeholder="Describe a job to draft, or press Enter for a runner check…"
           className="min-w-0 flex-1 border-0 bg-transparent text-[15px] text-ink outline-none placeholder:text-ink3"
         />
-        <MicButton ptt={ptt} onTranscript={onTranscript} blocked={micScopeBlock(scope)} />
-        <select
-          aria-label="Command mode"
-          value={mode}
-          onChange={(e) => setMode(MODES.find((m) => m === e.target.value) ?? mode)}
-          className="h-10 flex-none rounded-xl border-0 bg-hair px-2 text-[12.5px] font-medium text-ink @xl:hidden"
-        >
-          {MODES.map((m) => (
-            <option key={m}>{m}</option>
-          ))}
-        </select>
-        <div
-          role="group"
-          aria-label="Command mode"
-          className="hidden flex-none rounded-xl bg-hair p-[3px] @xl:flex"
-        >
-          {MODES.map((m) => (
-            <button
-              key={m}
-              type="button"
-              aria-pressed={mode === m}
-              onClick={() => setMode(m)}
-              className={seg(mode === m)}
-            >
-              {m}
-            </button>
-          ))}
-        </div>
         <button
           type="button"
           aria-label={action}
@@ -176,71 +82,6 @@ export function CommandBar({
       </div>
       <div className="absolute top-[62px] right-0 left-0 z-[12] flex flex-col gap-2.5">
         {children}
-        <VoiceHud ptt={ptt} onEnd={ptt.cancel} />
-        {ptt.problem && (
-          <Panel label="Voice input">
-            <VoiceProblems ptt={ptt} />
-          </Panel>
-        )}
-        {panel === "ask" && (
-          <Panel label="Ask">
-            {asking.blocked || !text.trim() ? (
-              <p role="status" className="m-0 text-[13.5px] leading-snug text-ink2">
-                {asking.blocked ?? "Type a question first, then press Enter."}
-              </p>
-            ) : asking.pending ? (
-              <p role="status" className="m-0 font-serif text-[22px] leading-tight italic">
-                Asking NEXUS…
-              </p>
-            ) : (
-              asking.error && (
-                <p role="alert" className="m-0 text-[13px] leading-snug text-coral">
-                  {asking.error.message} Press Enter to try again; the same question is answered once.
-                </p>
-              )
-            )}
-            <div className="flex justify-end">
-              <button
-                type="button"
-                onClick={close}
-                className="rounded-xl border border-hair px-3.5 py-2.5 text-[12.5px] font-medium text-ink2"
-              >
-                Close
-              </button>
-            </div>
-          </Panel>
-        )}
-        {panel === "plan" && (
-          <Panel label="Plan">
-            {planning.blocked || !text.trim() ? (
-              <p role="status" className="m-0 text-[13.5px] leading-snug text-ink2">
-                {planning.blocked ?? "Type a goal first, then press Enter."}
-              </p>
-            ) : planning.pending ? (
-              <p role="status" className="m-0 font-serif text-[22px] leading-tight italic">
-                The Chief of Staff is drafting a plan…
-              </p>
-            ) : (
-              planning.error && (
-                <p role="alert" className="m-0 text-[13px] leading-snug text-coral">
-                  {planning.error.message} Press Enter to try again; the same goal is drafted once.
-                </p>
-              )
-            )}
-            <p className="m-0 text-[12.5px] text-ink3">
-              Nothing runs until you approve the exact plan in its drawer.
-            </p>
-            <div className="flex justify-end">
-              <button
-                type="button"
-                onClick={close}
-                className="rounded-xl border border-hair px-3.5 py-2.5 text-[12.5px] font-medium text-ink2"
-              >
-                Close
-              </button>
-            </div>
-          </Panel>
-        )}
         {panel === "job" && (
           <Panel label="Execute">
             {drafting.blocked || jobTextProblem(typed) ? (
@@ -254,7 +95,9 @@ export function CommandBar({
             ) : (
               drafting.error && (
                 <div className="flex flex-col gap-1">
-                  <AiError error={drafting.error} />
+                  <p role="alert" className="m-0 text-[12.5px] leading-snug text-coral">
+                    {drafting.error.message}
+                  </p>
                   <p className="m-0 text-[12.5px] text-ink2">
                     Press Enter to try again; the same words are drafted once.
                   </p>
@@ -331,7 +174,6 @@ function ExecutePreview({
     mutationFn: (body: CreateJobRequest) => api.createJob(body, idemKey),
     onSuccess: (res) => {
       void queryClient.invalidateQueries({ queryKey: keys.jobs });
-      void queryClient.invalidateQueries({ queryKey: keys.homeAll });
       onQueued(res.jobId);
     },
   });

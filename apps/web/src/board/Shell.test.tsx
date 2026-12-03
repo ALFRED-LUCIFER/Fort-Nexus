@@ -1,13 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import {
-  IDEMPOTENCY_HEADER,
-  IdempotencyKey,
-  type Job,
-  type MonitoredApp,
-  type Runner,
-} from "@nexus/contracts";
+import { IDEMPOTENCY_HEADER, IdempotencyKey, type Job, type Runner } from "@nexus/contracts";
 import {
   FakeEventSource,
   IN_PROJECT,
@@ -38,25 +32,6 @@ function board(runners: Runner[], jobs: Job[] = [], extra: Parameters<typeof moc
     ...extra,
   });
 }
-
-const INC = "abcdabcd-abcd-4bcd-8bcd-abcdabcdabcd";
-const failingApp: MonitoredApp = {
-  id: "eeeeeeee-eeee-4eee-8eee-000000000001",
-  projectId: PROJECT_ID,
-  name: "checkout-api",
-  environment: "PROD",
-  healthUrl: "https://shop.example.com/health",
-  repositoryId: null,
-  intervalSeconds: 300,
-  timeoutMs: 5000,
-  failureThreshold: 3,
-  disabled: false,
-  health: "DOWN",
-  consecutiveFailures: 3,
-  lastCheckedAt: new Date().toISOString(),
-  openIncidentId: INC,
-  createdAt: new Date().toISOString(),
-};
 
 const areasNav = () => screen.findByRole("navigation", { name: "Areas" });
 const runnerDot = (name: string) => screen.findByRole("img", { name });
@@ -143,17 +118,6 @@ describe("shell", () => {
     expect(screen.queryByText(/is offline/)).toBeNull();
   });
 
-  it("Plan in the All view asks for a project and sends nothing (Plan is covered in plans.test.tsx)", async () => {
-    const calls = board([runner()]);
-    const user = userEvent.setup();
-    renderApp("/");
-    await user.click(await screen.findByRole("button", { name: "Plan", pressed: false }));
-    await user.type(screen.getByRole("textbox", { name: "Command" }), "check the runner{Enter}");
-    const panel = await screen.findByRole("region", { name: "Plan" });
-    expect(within(panel).getByRole("status").textContent).toMatch(/^Pick a project first/);
-    expect(calls.filter((c) => c.method === "POST")).toHaveLength(0);
-  });
-
   it("pairs a runner from the Systems page when none is paired", async () => {
     board([], [], {
       "POST /v1/runners/pair": () => json({ code: "ABC123", expiresAt: "2026-10-28T10:10:00.000Z" }),
@@ -190,21 +154,19 @@ describe("shell", () => {
 });
 
 describe("sidebar", () => {
-  it("lists the areas with their live status in words; an open incident is said, not only coloured", async () => {
-    board([runner()], [job({ status: "RUNNING" })], {
-      "GET /v1/monitoring/apps": () => json({ items: [failingApp] }),
-    });
+  it("lists the areas with their live status in words", async () => {
+    board([runner()], [job({ status: "RUNNING" })]);
     renderApp(IN_PROJECT);
     const areas = await areasNav();
     const link = (name: string) => within(areas).getByRole("link", { name: new RegExp(`^${name}`) });
     const labels = within(areas)
       .getAllByRole("link")
       .map((l) => l.firstElementChild?.firstElementChild?.textContent);
-    expect(labels).toEqual(["Today", "Code", "Systems", "Business", "Research", "Agents", "Plans"]);
+    expect(labels).toEqual(["Code", "Systems", "Agents"]);
     await waitFor(() => expect(link("Code").textContent).toBe("Code1 running"));
-    await waitFor(() => expect(link("Systems").textContent).toBe("Systems1 open incident"));
-    expect(link("Today").getAttribute("aria-current")).toBe("page");
-    expect(link("Code").getAttribute("aria-current")).toBeNull();
+    await waitFor(() => expect(link("Systems").textContent).toBe("Systems1 runner · 1 online"));
+    expect(link("Code").getAttribute("aria-current")).toBe("page");
+    expect(link("Systems").getAttribute("aria-current")).toBeNull();
     // Knowledge and Phone were placeholders of the old board; the emergency stop is always in reach.
     expect(screen.queryByRole("button", { name: "Knowledge" })).toBeNull();
     expect(screen.getByRole("button", { name: "STOP ALL" })).toBeTruthy();
@@ -215,7 +177,7 @@ describe("sidebar", () => {
     const user = userEvent.setup();
     const { router } = renderApp(IN_PROJECT);
     const areas = await areasNav();
-    expect(await screen.findByRole("main", { name: "Today" })).toBeTruthy();
+    expect(await screen.findByRole("main", { name: "Code" })).toBeTruthy();
 
     await user.click(within(areas).getByRole("link", { name: /^Systems/ }));
     const main = await screen.findByRole("main", { name: "Systems" });
@@ -227,11 +189,7 @@ describe("sidebar", () => {
         .getByRole("link", { name: /^Systems/ })
         .getAttribute("aria-current"),
     ).toBe("page");
-    expect(
-      within(areas)
-        .getByRole("link", { name: /^Today/ })
-        .getAttribute("aria-current"),
-    ).toBeNull();
+    expect(within(areas).getByRole("link", { name: /^Code/ }).getAttribute("aria-current")).toBeNull();
 
     // A drawer opens over the page and closes back to it.
     await user.click(screen.getByRole("button", { name: "Settings" }));
@@ -263,15 +221,14 @@ describe("sidebar", () => {
     expect(screen.queryByText(/All workspaces|cross-project/)).toBeNull();
     expect(screen.queryByText("pick a project")).toBeNull();
     expect(screen.queryByText(/all installed/)).toBeNull();
-    expect(screen.getByRole("main", { name: "Today" })).toBeTruthy();
+    expect(screen.getByRole("main", { name: "Code" })).toBeTruthy();
 
     answer(json(workspaces([project()], [], false)));
     const scope = await screen.findByRole("navigation", { name: "Scope" });
     // The first scope shown is already the project, not "Dev · all repos · read-only" a moment before it.
     expect(within(scope).getByRole("button", { name: "Project: Home. Switch project" })).toBeTruthy();
     expect(scope.textContent).not.toMatch(/read-only/);
-    const areas = await areasNav();
-    expect(within(areas).queryByRole("link", { name: /^Business/ })).toBeNull();
+    await areasNav();
     await waitFor(() => expect(router.state.location.search).toEqual({ project: PROJECT_ID }));
   });
 
@@ -280,19 +237,19 @@ describe("sidebar", () => {
     board([runner()], [], {
       "GET /v1/workspaces": () => new Promise<Response>((resolve) => (answer = resolve)),
     });
-    renderApp("/?area=business");
+    renderApp("/?area=systems");
     const main = await screen.findByRole("main", { name: "Loading" });
     expect(within(main).getByRole("status").textContent).toBe("Loading…");
     answer(json(workspaces([project()], [], false)));
-    expect(await screen.findByRole("main", { name: "Today" })).toBeTruthy();
+    expect(await screen.findByRole("main", { name: "Systems" })).toBeTruthy();
   });
 
-  it("an old board bookmark lands on Today with its drawer and without view", async () => {
+  it("an old board bookmark lands on Code with its drawer and without view", async () => {
     board([runner()], [], { "GET /v1/jobs": () => json({ items: [], nextCursor: null }) });
     const { router } = renderApp("/?view=board&drawer=jobs");
     expect(await screen.findByRole("dialog")).toBeTruthy();
     expect(router.state.location.search).toEqual({ drawer: "jobs" });
-    expect(screen.getByRole("main", { name: "Today", hidden: true })).toBeTruthy();
+    expect(await screen.findByRole("main", { name: "Code", hidden: true })).toBeTruthy();
   });
 });
 
@@ -305,20 +262,19 @@ describe("phone", () => {
     const nav = await screen.findByRole("navigation", { name: "Phone" });
     expect(screen.queryByRole("navigation", { name: "Areas" })).toBeNull();
     expect([...nav.querySelectorAll("a, button")].map((el) => el.textContent)).toEqual([
-      "Home",
+      "Code",
       "Inbox",
-      "Talk",
       "Workspaces",
       "Settings",
     ]);
-    expect(within(nav).getByRole("link", { name: "Home" }).getAttribute("aria-current")).toBe("page");
+    expect(within(nav).getByRole("link", { name: "Code" }).getAttribute("aria-current")).toBe("page");
     expect(within(screen.getByRole("banner")).getByRole("button", { name: "STOP ALL" })).toBeTruthy();
 
     await user.click(within(nav).getByRole("link", { name: "Workspaces" }));
     const main = await screen.findByRole("main", { name: "Workspaces" });
     expect(within(main).getByRole("navigation", { name: "Scope" })).toBeTruthy();
     expect(within(nav).getByRole("link", { name: "Workspaces" }).getAttribute("aria-current")).toBe("page");
-    expect(within(nav).getByRole("link", { name: "Home" }).getAttribute("aria-current")).toBeNull();
+    expect(within(nav).getByRole("link", { name: "Code" }).getAttribute("aria-current")).toBeNull();
     // Each area with its status line, in words.
     const list = within(main).getByRole("navigation", { name: "Areas" });
     await waitFor(() =>
@@ -330,13 +286,13 @@ describe("phone", () => {
       within(within(main).getByRole("navigation", { name: "Areas" })).getByRole("link", { name: /^Code/ }),
     );
     expect(await screen.findByRole("main", { name: "Code" })).toBeTruthy();
-    expect(router.state.location.search).toMatchObject({ area: "code" });
-    expect(within(nav).getByRole("link", { name: "Workspaces" }).getAttribute("aria-current")).toBe("page");
+    expect(router.state.location.search).not.toHaveProperty("area"); // Code is the page without `area`
+    expect(within(nav).getByRole("link", { name: "Code" }).getAttribute("aria-current")).toBe("page");
   });
 });
 
 describe("phone command bar", () => {
-  it("has the command field with its mode as one select and the action as a named button", async () => {
+  it("has the command field and the action as a named button", async () => {
     setViewport(320);
     board([runner()]);
     const user = userEvent.setup();
@@ -345,87 +301,9 @@ describe("phone command bar", () => {
     expect(within(header).getByRole("heading", { level: 1, name: "nexus" })).toBeTruthy();
     expect(within(header).getByRole("button", { name: "STOP ALL" })).toBeTruthy();
     const command = within(header).getByRole("textbox", { name: "Command" });
-    const mode = within(header).getByRole("combobox", { name: "Command mode" });
-    expect((mode as HTMLSelectElement).value).toBe("Execute");
     expect(within(header).getByRole("button", { name: "Preview" })).toBeTruthy();
-
-    // The select and the segmented control are one mode: a narrow bar shows the select, a wide one the buttons.
-    await user.selectOptions(mode, "Plan");
-    expect(within(header).getByRole("button", { name: "Plan", pressed: true })).toBeTruthy();
-    // ...and the action button now says Plan too.
-    expect(within(header).getAllByRole("button", { name: "Plan" })).toHaveLength(2);
     await user.type(command, "tidy the backlog");
     expect((command as HTMLInputElement).value).toBe("tidy the backlog");
-    await user.click(within(header).getByRole("button", { name: "Ask", pressed: false }));
-    expect((mode as HTMLSelectElement).value).toBe("Ask");
-  });
-});
-
-describe("Cofounder panel dock", () => {
-  it("one toggle names what it hides, says whether it is expanded, controls the panel and keeps focus", async () => {
-    setViewport(1280);
-    board([runner()]);
-    const user = userEvent.setup();
-    renderApp(IN_PROJECT);
-    await screen.findByRole("complementary", { name: "Cofounder" });
-    const toggle = screen.getByRole("button", { name: "Hide cofounder panel" });
-    expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    const panel = document.getElementById(toggle.getAttribute("aria-controls")!);
-    expect(panel?.contains(screen.getByRole("complementary", { name: "Cofounder" }))).toBe(true);
-
-    await user.click(toggle);
-    expect(document.activeElement).toBe(toggle);
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    expect(toggle.getAttribute("aria-label")).toBe("Show cofounder panel");
-    expect(panel?.hidden).toBe(true);
-
-    await user.keyboard("{Enter}");
-    expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    expect(await screen.findByRole("complementary", { name: "Cofounder" })).toBeTruthy();
-  });
-
-  it("is docked on a wide screen; hiding it is remembered on this device", async () => {
-    setViewport(1440);
-    board([runner()]);
-    const user = userEvent.setup();
-    renderApp(IN_PROJECT);
-    expect(await screen.findByRole("complementary", { name: "Cofounder" })).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Hide cofounder panel" }));
-    expect(screen.queryByRole("complementary", { name: "Cofounder" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Show cofounder panel" }).getAttribute("aria-expanded")).toBe(
-      "false",
-    );
-
-    cleanup();
-    renderApp(IN_PROJECT);
-    expect(await screen.findByRole("button", { name: "Show cofounder panel" })).toBeTruthy();
-    expect(screen.queryByRole("complementary", { name: "Cofounder" })).toBeNull();
-  });
-
-  it("still docks and toggles when the browser blocks storage", async () => {
-    setViewport(1440);
-    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
-      throw new DOMException("blocked", "SecurityError");
-    });
-    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
-      throw new DOMException("blocked", "SecurityError");
-    });
-    board([runner()]);
-    const user = userEvent.setup();
-    renderApp(IN_PROJECT);
-    expect(await screen.findByRole("complementary", { name: "Cofounder" })).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Hide cofounder panel" }));
-    expect(screen.getByRole("button", { name: "Show cofounder panel" })).toBeTruthy();
-  });
-
-  it("isn't docked below the wide breakpoint: Talk opens the drawer", async () => {
-    setViewport(1100);
-    board([runner()]);
-    const user = userEvent.setup();
-    const { router } = renderApp(IN_PROJECT);
-    await areasNav();
-    expect(screen.queryByRole("complementary", { name: "Cofounder" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Talk" }));
-    await waitFor(() => expect(router.state.location.search).toMatchObject({ drawer: "talk" }));
+    expect(within(header).getByRole("button", { name: "Draft job" })).toBeTruthy();
   });
 });

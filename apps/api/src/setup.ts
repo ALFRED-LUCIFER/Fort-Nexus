@@ -1,9 +1,5 @@
 import { and, count, eq, isNull } from "drizzle-orm";
-import {
-  GITHUB_SETUP_COMMAND,
-  type SetupStatus,
-  type SetupStep,
-} from "@nexus/contracts";
+import { GITHUB_SETUP_COMMAND, type SetupStatus, type SetupStep } from "@nexus/contracts";
 import { AI_RUNBOOK, loadAi } from "./ai.ts";
 import type { Config } from "./config.ts";
 import type { Db } from "./db/index.ts";

@@ -13,11 +13,9 @@ import {
   job,
   json,
   mockFetch,
-  quietHome,
   renderApp,
   runner,
 } from "../test/helpers.tsx";
-import { keys } from "../lib/api.ts";
 import { issueStages, toLine } from "./runEvents.ts";
 
 const T0 = "2026-10-28T10:00:00.000Z";
@@ -104,7 +102,6 @@ const approval = (over: Partial<Approval> = {}): Approval => ({
   ...over,
 });
 
-let queryClient: ReturnType<typeof renderApp>["queryClient"];
 function open(j: Job, extra: Parameters<typeof mockFetch>[0] = {}) {
   const calls = mockFetch({
     "GET /v1/me": () => json(ME),
@@ -113,7 +110,7 @@ function open(j: Job, extra: Parameters<typeof mockFetch>[0] = {}) {
     [`GET /v1/jobs/${JOB_ID}`]: () => json(j),
     ...extra,
   });
-  ({ queryClient } = renderApp(`${IN_PROJECT}&drawer=run:${JOB_ID}`));
+  renderApp(`${IN_PROJECT}&drawer=run:${JOB_ID}`);
   return calls;
 }
 
@@ -237,25 +234,10 @@ describe("approval gate", () => {
     });
     const user = userEvent.setup();
     const gate = await screen.findByRole("region", { name: `Push ${HEAD} and open a draft PR?` });
-    // Home (this project's and "All") still lists the push as waiting: the decision must make both stale now.
-    queryClient.setQueryData(keys.home(PROJECT_ID), quietHome());
-    queryClient.setQueryData(keys.home(undefined), quietHome());
     await user.click(within(gate).getByRole("button", { name: "Deny" }));
     expect(screen.queryByRole("alertdialog")).toBeNull();
     await waitFor(() => expect(decisions(calls)).toHaveLength(1));
     expect(decisions(calls)[0]!.body).toEqual({ decision: "deny", actionHash: HASH });
-    // The project's Home is on screen (Today under the drawer): it refetches at once. "All" isn't: it goes stale.
-    const decidedAt = calls.indexOf(decisions(calls)[0]!);
-    await waitFor(() =>
-      expect(
-        calls
-          .slice(decidedAt + 1)
-          .some(
-            (c) => c.method === "GET" && c.path === "/v1/home" && c.query.get("projectId") === PROJECT_ID,
-          ),
-      ).toBe(true),
-    );
-    expect(queryClient.getQueryState(keys.home(undefined))?.isInvalidated).toBe(true);
     expect(
       await screen.findByRole("region", { name: "You denied this push. Nothing was pushed." }),
     ).toBeTruthy();

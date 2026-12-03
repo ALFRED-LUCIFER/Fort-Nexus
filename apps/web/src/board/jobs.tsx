@@ -20,7 +20,7 @@ import {
   useRepositories,
   useWorkspaces,
 } from "../lib/queries.ts";
-import { field, ghostBtn, primaryBtn } from "./deepDive.tsx";
+import { field, ghostBtn, primaryBtn } from "./ui.ts";
 import { Drawer, DrawerHeader } from "./Drawer.tsx";
 import { KeepFixing, RunAgain } from "./RunAgain.tsx";
 import { keepFixingListed } from "./loopEvents.ts";

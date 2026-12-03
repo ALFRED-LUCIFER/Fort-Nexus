@@ -245,20 +245,11 @@ describe("workspace switch and project menu", () => {
     expect(await screen.findByRole("button", { name: /^Inbox, 0 pending approvals/ })).toBeTruthy();
   });
 
-  it("gives a Business project its own empty connector list and nothing to run", async () => {
-    const calls = board({
-      "GET /v1/business/connectors": (c) =>
-        json({ items: c.query.get("projectId") === BIZ_PROJECT_ID ? [] : [{ id: "not-this-project" }] }),
-    });
+  it("a Business project has nothing to run", async () => {
+    board({});
     const user = userEvent.setup();
-    renderApp(`/?ws=business&project=${BIZ_PROJECT_ID}&area=business`);
-    const biz = await screen.findByRole("main", { name: "Business" });
-    expect(await within(biz).findByText(/^No sources connected to Shop\./)).toBeTruthy();
-    expect(
-      calls
-        .filter((c) => c.path === "/v1/business/connectors")
-        .every((c) => c.query.get("projectId") === BIZ_PROJECT_ID),
-    ).toBe(true);
+    renderApp(`/?ws=business&project=${BIZ_PROJECT_ID}`);
+    await screen.findByRole("main", { name: "Code" });
     await user.click(screen.getByRole("button", { name: "Preview" }));
     const preview = screen.getByRole("region", { name: "Execute preview" });
     expect(within(preview).getByRole("button", { name: /Queue/ }).hasAttribute("disabled")).toBe(true);

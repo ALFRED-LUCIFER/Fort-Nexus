@@ -1,40 +1,30 @@
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { getRouteApi } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { AgentKey } from "@nexus/contracts";
 import { authClient } from "../lib/auth.ts";
-import { MD, XL, useMedia } from "../lib/media.ts";
+import { MD, useMedia } from "../lib/media.ts";
 import { RUNNER_TONE, clock, usePendingApprovals } from "../lib/queries.ts";
 import { currentTheme, toggleTheme } from "../lib/theme.ts";
 import { AgentDrawer } from "./agents.tsx";
 import { AreaLinks, AreaPage, useAreas, type AreaKey } from "./areas.tsx";
-import { BusinessDrawer } from "./business.tsx";
-import { CofounderPanel } from "./cofounder.tsx";
 import { CommandBar } from "./CommandBar.tsx";
 import { StopButton, useStopBanner } from "./EmergencyStop.tsx";
 import { IssueDrawer, RepoDrawer } from "./github.tsx";
-import { TodayView } from "./home.tsx";
 import { InboxDrawer } from "./Inbox.tsx";
 import { JobsDrawer } from "./jobs.tsx";
-import { IncidentDrawer, SystemsDrawer } from "./monitoring.tsx";
 import { JobDraftDrawer, NewJobDrawer } from "./newJob.tsx";
-import { NotificationToasts, UpdateVoiceBar, useScopeNotifications } from "./notifications.tsx";
-import { OpportunityDrawer } from "./opportunities.tsx";
-import { PlanDrawer } from "./plans.tsx";
+import { useScopeNotifications } from "./notifications.tsx";
 import { RepositoriesDrawer } from "./repos.tsx";
-import { ResearchDrawer } from "./research.tsx";
 import { RunDrawer } from "./RunDrawer.tsx";
 import { ScopeNav, useOnlyProjectInUrl, useRememberProject, useScope } from "./scope.tsx";
 import { SettingsDrawer } from "./Settings.tsx";
 import { PhoneNav, Sidebar } from "./Sidebar.tsx";
-import { TalkDrawer } from "./Talk.tsx";
-import { UpdatesProvider } from "./updates.tsx";
 
 // The one page of NEXUS: header, the areas (sidebar on desktop, bottom nav on a phone), the active area in the middle
-// column, the Cofounder panel docked on the right on wide screens, and every drawer over it (PRD §D.2–D.4).
+// column and every drawer over it (PRD §D.2–D.4).
 
 const route = getRouteApi("/");
-const COLLAPSED_KEY = "nexus.cofounder.collapsed";
 
 const glass = "glass flex items-center rounded-[18px]";
 const pillBtn = "rounded-xl px-2.5 py-2 text-[12.5px] font-medium text-ink2 whitespace-nowrap";
@@ -48,11 +38,6 @@ export function Shell() {
   useRememberProject();
   const projectId = scope.project?.id;
   const wide = useMedia(MD);
-  // Without matchMedia nothing is docked: the panel is a wide-screen extra, Talk opens the drawer everywhere.
-  const docked = useMedia(XL, false);
-  const [collapsed, setCollapsed] = useState(readCollapsed);
-  // New updates show as the docked panel's whisper when it is open, as toasts otherwise.
-  const whisperInPanel = docked && !collapsed;
   const areas = useAreas();
   const runners = areas.queries.runners;
   const queued = areas.queries.queued;
@@ -61,18 +46,18 @@ export function Shell() {
   const pending = approvals.data?.length;
   const unread = useScopeNotifications().unread ?? 0;
 
-  // An area that isn't shown (its workspace is hidden) falls back to Today; so does the phone's areas screen on a
+  // An area that isn't shown (its workspace is hidden) falls back to Code; so does the phone's areas screen on a
   // wide screen, where the sidebar is that list. Until the workspaces are known the URL's area waits for them.
   const shownArea = areas.list.some((a) => a.id === search.area) ? search.area : undefined;
   const current: AreaKey | "list" =
-    search.area === "list" ? (wide ? "today" : "list") : ((areas.ready ? shownArea : search.area) ?? "today");
-  // An area's page waits for the workspaces (they decide whether it is shown); Today shows its own loading state.
-  const waiting = !areas.ready && current !== "today" && current !== "list";
+    search.area === "list" ? (wide ? "code" : "list") : ((areas.ready ? shownArea : search.area) ?? "code");
+  // An explicit area waits for the workspaces; Code (no `area`) shows its own loading states.
+  const waiting = !areas.ready && !!search.area && current !== "list";
   const pageLabel = waiting
     ? "Loading"
     : current === "list"
       ? "Workspaces"
-      : (areas.list.find((a) => a.id === current)?.label ?? "Today");
+      : (areas.list.find((a) => a.id === current)?.label ?? "Code");
 
   // drawer = run:<jobId> | repo:<repoId> | issue:<repoId>:<number> (validated by BoardSearch).
   const [drawerKind, drawerId, drawerNumber] = search.drawer?.split(":") ?? [];
@@ -149,8 +134,7 @@ export function Shell() {
   );
 
   let page: ReactNode;
-  if (current === "today") page = <TodayView />;
-  else if (waiting)
+  if (waiting)
     page = (
       <p role="status" className="m-0 pt-2 text-[14px] text-ink3">
         Loading…
@@ -171,7 +155,7 @@ export function Shell() {
   else page = <AreaPage area={current} areas={areas} open={open} />;
 
   return (
-    <UpdatesProvider>
+    <>
       <div className="fixed inset-0 flex flex-col">
         {/* A phone puts the logo and STOP on the first row and gives the command bar the whole second row; wider
           screens keep one row. The bar stays at one place in the tree, so what was typed survives a rotation. */}
@@ -248,13 +232,10 @@ export function Shell() {
           <main ref={mainRef} aria-label={pageLabel} className="min-w-0 flex-1 overflow-y-auto px-1 pt-1">
             <div className="mx-auto w-full max-w-[1120px]">{page}</div>
           </main>
-          {docked && <CofounderDock projectId={projectId} collapsed={collapsed} onCollapsed={setCollapsed} />}
         </div>
 
         {!wide && <PhoneNav current={current} inbox={{ count: inboxCount, label: inboxLabel }} />}
 
-        <NotificationToasts hidden={!!search.drawer} muted={whisperInPanel} />
-        {!whisperInPanel && <UpdateVoiceBar />}
         {drawerKind === "run" && drawerId && (
           <RunDrawer jobId={drawerId} banner={banner} onClose={closeDrawer} />
         )}
@@ -263,34 +244,8 @@ export function Shell() {
         )}
         {drawerKind === "inbox" && <InboxDrawer banner={banner} onClose={closeDrawer} />}
         {drawerKind === "settings" && <SettingsDrawer banner={banner} onClose={closeDrawer} />}
-        {drawerKind === "business" && <BusinessDrawer banner={banner} onClose={closeDrawer} />}
-        {drawerKind === "talk" && <TalkDrawer threadId={drawerId} banner={banner} onClose={closeDrawer} />}
-        {drawerKind === "research" && (
-          <ResearchDrawer deepDiveId={drawerId} banner={banner} onClose={closeDrawer} />
-        )}
-        {drawerKind === "systems" && (
-          <SystemsDrawer
-            banner={banner}
-            onClose={closeDrawer}
-            onOpenIncident={(id) => open(`incident:${id}`)}
-          />
-        )}
-        {drawerKind === "incident" && drawerId && (
-          <IncidentDrawer id={drawerId} banner={banner} onClose={closeDrawer} />
-        )}
         {drawerKind === "agent" && agentKey.success && (
           <AgentDrawer agent={agentKey.data} banner={banner} onClose={closeDrawer} />
-        )}
-        {drawerKind === "plan" && drawerId && (
-          <PlanDrawer id={drawerId} banner={banner} onClose={closeDrawer} />
-        )}
-        {drawerKind === "opp" && drawerId && (
-          <OpportunityDrawer
-            id={drawerId}
-            focus={drawerNumber === "preview" ? "preview" : undefined}
-            banner={banner}
-            onClose={closeDrawer}
-          />
         )}
         {drawerKind === "jobs" && <JobsDrawer banner={banner} onClose={closeDrawer} />}
         {drawerKind === "repos" && (
@@ -309,69 +264,6 @@ export function Shell() {
           />
         )}
       </div>
-    </UpdatesProvider>
-  );
-}
-
-const readCollapsed = () => {
-  try {
-    return localStorage.getItem(COLLAPSED_KEY) === "1";
-  } catch {
-    return false;
-  }
-};
-
-/**
- * The Cofounder panel docked beside every page on wide screens; collapsing it is remembered on this device. One
- * button toggles it in both states, so focus stays on it and its expanded state is announced.
- */
-function CofounderDock({
-  projectId,
-  collapsed,
-  onCollapsed,
-}: {
-  projectId: string | undefined;
-  collapsed: boolean;
-  onCollapsed: (collapsed: boolean) => void;
-}) {
-  const id = useId();
-  const toggle = () => {
-    const next = !collapsed;
-    onCollapsed(next);
-    try {
-      localStorage.setItem(COLLAPSED_KEY, next ? "1" : "0");
-    } catch {
-      // Storage blocked (private mode, policy): the choice holds until the page reloads.
-    }
-  };
-  return (
-    <div className={`flex flex-none flex-col gap-2 ${collapsed ? "w-11" : "w-[360px]"}`}>
-      <button
-        type="button"
-        aria-expanded={!collapsed}
-        aria-controls={id}
-        aria-label={collapsed ? "Show cofounder panel" : "Hide cofounder panel"}
-        onClick={toggle}
-        className={
-          collapsed
-            ? "glass flex w-11 flex-col items-center gap-3 rounded-[18px] px-1 py-4 text-[13px] font-medium text-ink2 hover:text-ink"
-            : "self-end rounded-xl px-2.5 py-1.5 text-[12.5px] font-medium text-ink2 hover:bg-hair hover:text-ink"
-        }
-      >
-        {collapsed ? (
-          <>
-            <span aria-hidden="true">‹</span>
-            <span className="[writing-mode:vertical-rl]">Cofounder</span>
-          </>
-        ) : (
-          <>
-            Hide <span aria-hidden="true">›</span>
-          </>
-        )}
-      </button>
-      <div id={id} hidden={collapsed} className="flex min-h-0 flex-1 flex-col">
-        {!collapsed && <CofounderPanel projectId={projectId} />}
-      </div>
-    </div>
+    </>
   );
 }

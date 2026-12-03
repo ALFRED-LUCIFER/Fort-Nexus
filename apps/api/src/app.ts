@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { BlockList, isIP } from "node:net";
-import { join, sep } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import Fastify, {
   type FastifyError,
@@ -287,11 +287,8 @@ export async function buildApp(
     await app.register(fastifyStatic, {
       root: WEB_DIST,
       setHeaders: (res, file) => {
-        // The service worker and manifest must never be served stale: browsers check them for updates.
-        if (file.endsWith(`${sep}sw.js`)) {
-          res.header("cache-control", "no-cache");
-          res.header("service-worker-allowed", "/");
-        } else if (file.endsWith(".webmanifest")) res.header("cache-control", "no-cache");
+        // The manifest must never be served stale: browsers check it for updates.
+        if (file.endsWith(".webmanifest")) res.header("cache-control", "no-cache");
       },
     });
   app.setNotFoundHandler((request, reply) => {

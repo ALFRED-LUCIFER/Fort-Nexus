@@ -401,12 +401,12 @@ describe("Dev only (Settings → Workspaces)", () => {
     expect(within(scope).queryByRole("group", { name: "Workspace" })).toBeNull();
   });
 
-  it("a hidden workspace in the URL shows Dev instead, and its area falls back to Today", async () => {
+  it("a hidden workspace in the URL shows Dev instead, and its area falls back to Code", async () => {
     app({ "GET /v1/workspaces": () => json(devOnly), "GET /v1/agents": () => json({ items: [] }) });
     renderApp("/?ws=business&area=business");
     const scope = await screen.findByRole("navigation", { name: "Scope" });
     expect(await within(scope).findByText("Dev")).toBeTruthy();
-    expect(await screen.findByRole("main", { name: "Today" })).toBeTruthy();
+    expect(await screen.findByRole("main", { name: "Code" })).toBeTruthy();
   });
 
   it("the switch hides Business (audited by the API) and can't hide the last shown workspace", async () => {

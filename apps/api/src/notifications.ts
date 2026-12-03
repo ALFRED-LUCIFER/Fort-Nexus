@@ -1,4 +1,4 @@
-import { and, count, desc, eq, isNull, notInArray, or } from "drizzle-orm";
+import { and, count, desc, eq, isNull, or } from "drizzle-orm";
 import { StuckReport } from "@nexus/contracts";
 import type {
   Approval,
@@ -412,10 +412,7 @@ export async function listNotifications(
   ownerId: string,
   q: ListNotificationsQuery,
 ): Promise<NotificationList> {
-  const mine = and(
-    eq(notifications.ownerId, ownerId),
-    inProject(q.projectId),
-  );
+  const mine = and(eq(notifications.ownerId, ownerId), inProject(q.projectId));
   const rows = await db
     .select()
     .from(notifications)

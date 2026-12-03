@@ -65,10 +65,7 @@ export const testGithubApp = (owner: GithubUser = githubUser({ login: "nexus-own
  */
 export async function createTestApp(
   env: Record<string, string> = {},
-  {
-    github = true,
-    logStream,
-  }: { github?: boolean; logStream?: { write(msg: string): void } } = {},
+  { github = true, logStream }: { github?: boolean; logStream?: { write(msg: string): void } } = {},
 ): Promise<TestApp> {
   const databaseUrl = await freshDatabaseUrl();
   const dir = mkdtempSync(join(tmpdir(), "nexus-test-"));
