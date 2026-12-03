@@ -127,6 +127,13 @@
       "when": 1794191469342,
       "tag": "0017_first_natasha_romanoff",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796309613246,
+      "tag": "0018_drop_personal_assistant",
+      "breakpoints": true
     }
   ]
 }

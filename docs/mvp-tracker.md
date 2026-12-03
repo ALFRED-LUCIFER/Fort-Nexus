@@ -48,4 +48,4 @@ Waves 1–6 are on `main` (wave 6: workspaces/projects with decoy-tested isolati
 
 ## Parallel P1 session
 
-P1 runs in a **separate git worktree and branch** so it never edits this tree: see `docs/p1-kickoff.md`.
+The P1 features (research, plans, monitoring, business, voice, push) were removed on 2026-12-03: see `docs/factory-cleanup.md`.

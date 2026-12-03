@@ -1,11 +1,12 @@
 # NEXUS (Fort-Nexus)
 
-Self-hosted AI command center: a private web UI (office/phone) that runs Claude Code and other CLIs **on the home machine**, plus agents, business insights, research, notifications and voice.
+Self-hosted AI command center, becoming the NEXUS Software Factory: a private web UI (office/phone) that runs Claude Code **on the home machine** against GitHub issues, with approvals, budgets and an audit trail.
 
 ## Read first
 
 - **`docs/handoff.md` — the latest session handoff (state, how to run, the owner's open asks). Read it first.**
-- **`docs/mvp-tracker.md` — current delivery status, what's in flight and how to resume. Read it before anything else.** (P1 runs in a separate worktree: `docs/p1-kickoff.md`.)
+- **`docs/factory-cleanup.md` — NEXUS is becoming the Software Factory; this lists what was removed (personal-assistant features) and what the Factory builds on. Read it before touching code.**
+- `docs/mvp-tracker.md` — delivery status of the engine (the MVP gates).
 - `docs/PRD.md` — the single source of truth (consolidated v2.0). Start with Part A (tech stack), Part B (engineering rules), Part C (resolved conflicts), Part D (design mapping).
 - `docs/design/NEXUS-v2.dc.html` — the UI design. `support.js` next to it is the Claude Design preview runtime: reference only, never import or ship it. All data in the design is demo data.
 - `docs/source/` — original PRDs, kept unchanged for traceability. Don't implement from them; implement from `docs/PRD.md`.
