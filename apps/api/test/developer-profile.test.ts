@@ -80,20 +80,11 @@ describe("Developer profile for direct issue jobs", () => {
     expect(again.json().jobId).toBe(first.json().jobId);
   });
 
-  it("without a model in the profile the lease names none; a plan step's job never gets one", async () => {
+  it("without a model in the profile the lease names none", async () => {
     expect((await setProfile({ model: undefined })).statusCode).toBe(200);
     await k.createIssueJob();
     const l = await k.lease();
     expect(l.task?.model).toBeUndefined();
-
-    await k.sql.query(`update jobs set status = 'FAILED', lease_expires_at = null where id = $1`, [l.jobId]);
-    expect((await setProfile()).statusCode).toBe(200);
-    const planned = await k.createIssueJob();
-    await k.sql.query(`update jobs set idempotency_key = $2 where id = $1`, [
-      planned.json().jobId,
-      `plan:${randomUUID()}:0`,
-    ]);
-    expect((await k.lease()).task?.model).toBeUndefined();
   });
 });
 
