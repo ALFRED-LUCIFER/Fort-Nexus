@@ -148,7 +148,6 @@ beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), "nexus-setup-"));
   t = await createTestApp({
     NEXUS_AI_FILE: join(dir, "ai.json"),
-    NEXUS_SEARCH_FILE: join(dir, "search.json"),
   });
   ({ db, pool } = createDb(t.databaseUrl));
   cookie = await ownerSession(t);
@@ -326,7 +325,6 @@ describe("setup checklist", () => {
     expect(by.AI_PROVIDER!.detail).toContain(join(dir, "ai.json"));
     expect(by.RUNNER).toMatchObject({ done: false });
     expect(by.RUNNER!.detail).toMatch(/No runner is paired/);
-    expect(by.WEB_SEARCH).toMatchObject({ done: false, optional: true });
     // An earlier test bound acme/web to Home.
     expect(by.REPOSITORIES).toMatchObject({ done: true });
     const scoped = await steps(`?projectId=${home().id}`);
@@ -334,7 +332,7 @@ describe("setup checklist", () => {
     expect((await call("GET", `/v1/setup?projectId=${randomUUID()}`)).statusCode).toBe(404);
   });
 
-  it("is ready once ai.json is usable and a runner is online; web search stays optional", async () => {
+  it("is ready once ai.json is usable and a runner is online", async () => {
     stubGithub();
     const key = `sk-ant-${randomBytes(24).toString("hex")}`;
     writeFileSync(
@@ -358,7 +356,6 @@ describe("setup checklist", () => {
     const { ready, by } = await steps();
     expect(by.AI_PROVIDER).toMatchObject({ done: true, detail: "An AI provider is set up (model m-1)." });
     expect(by.RUNNER).toMatchObject({ done: true, detail: "Runner home-mac is online." });
-    expect(by.WEB_SEARCH!.done).toBe(false);
     expect(ready).toBe(true);
   });
 

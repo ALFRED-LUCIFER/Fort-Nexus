@@ -13,11 +13,10 @@ import {
 } from "@nexus/contracts";
 import { audit } from "../audit.ts";
 import type { Db } from "../db/index.ts";
-import { workspaces } from "../db/schema.ts";
+import { jobs, workspaces } from "../db/schema.ts";
 import { HttpError, notFound } from "../errors.ts";
 import { canonical, ownerActor } from "../jobs.ts";
 import { resolveProject, type ProjectScope } from "../workspaces.ts";
-import { planSteps } from "../plans/schema.ts";
 import { agentProfileVersions as versions } from "./schema.ts";
 
 // EPIC AGT (FR-AGT-06/07), FR-WKS-04/05, PRD C-04 and §11.16: project version > workspace version > built-in default
@@ -190,18 +189,18 @@ export async function pinnedAgentProfile(
   return toEffective(agent, row);
 }
 
-/** Each agent's finished plan steps in the project; step status comes from source events only (FR-AGT-09). */
+/** Each agent's finished jobs in the project; job status comes from source events only (FR-AGT-09). */
 async function agentRecords(db: Db, scope: ProjectScope): Promise<Map<AgentKey, AgentSummary["record"]>> {
   const rows = await db
     .select({
-      agent: planSteps.agent,
-      succeeded: sql<number>`count(*) filter (where ${planSteps.status} = 'SUCCEEDED')::int`,
-      failed: sql<number>`count(*) filter (where ${planSteps.status} = 'FAILED')::int`,
-      last: sql<Date | null>`max(${planSteps.finishedAt})`,
+      agent: jobs.agent,
+      succeeded: sql<number>`count(*) filter (where ${jobs.status} = 'COMPLETED')::int`,
+      failed: sql<number>`count(*) filter (where ${jobs.status} = 'FAILED')::int`,
+      last: sql<Date | null>`max(${jobs.finishedAt})`,
     })
-    .from(planSteps)
-    .where(eq(planSteps.projectId, scope.projectId))
-    .groupBy(planSteps.agent);
+    .from(jobs)
+    .where(eq(jobs.projectId, scope.projectId))
+    .groupBy(jobs.agent);
   return new Map(
     rows.map((r) => [
       r.agent,
