@@ -206,29 +206,13 @@ export async function failJob(
 // ── Owner operations ──
 // Creation and lists are scoped by project (FR-WKS-02); single-object reads stay owner-scoped and return projectId.
 
-/**
- * Every issue job the owner (or an automation, draft or Talk on the owner's behalf) starts follows the Developer's
- * effective profile: the budget cap and the model. Only an approved plan's steps keep their own behaviour; their
- * idempotency keys are `plan:<id>:<index>`. The one predicate for both the cap and the lease's model.
- */
-export const usesDeveloperProfile = (idempotencyKey: string) => !idempotencyKey.startsWith("plan:");
-
-/** The `plan:` namespace is the plan executor's: a key a caller supplies there would skip the profile. */
-export function assertCallerKey(idempotencyKey: string): string {
-  if (!usesDeveloperProfile(idempotencyKey))
-    throw new HttpError(400, "VALIDATION_FAILED", "Idempotency-Key can't start with plan:", {
-      field: "idempotency-key",
-    });
-  return idempotencyKey;
-}
-
 /** A direct issue job's budget never exceeds what the Developer's effective profile allows (spec §6). */
 async function withProfileLimits(
   db: Db,
   input: { ownerId: string; body: CreateJobRequest; idempotencyKey: string },
 ): Promise<CreateJobRequest> {
   const { body } = input;
-  if (!usesDeveloperProfile(input.idempotencyKey) || body.jobType !== "DEV_ISSUE_TO_PR") return body;
+  if (body.jobType !== "DEV_ISSUE_TO_PR") return body;
   const { settings } = await resolveAgentProfile(db, input.ownerId, body.projectId, "DEVELOPER");
   return {
     ...body,

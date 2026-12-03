@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { BlockList, isIP } from "node:net";
-import { join, sep } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import Fastify, {
   type FastifyError,
@@ -23,11 +23,7 @@ import {
 import { AuthStatus, GITHUB_SETUP_COMMAND, type ApiError, type ErrorCode } from "@nexus/contracts";
 import { agentRoutes } from "./agents/routes.ts";
 import { createAuth, type Auth } from "./auth.ts";
-import { cloudHandoffRoutes } from "./cloud-handoff/routes.ts";
-import { automationRoutes, automationTriggerRoute } from "./automations/routes.ts";
-import { businessRoutes } from "./business/routes.ts";
 import type { Config } from "./config.ts";
-import { conversationRoutes } from "./conversations/routes.ts";
 import { createDb, runMigrations, type Db } from "./db/index.ts";
 import { HttpError } from "./errors.ts";
 import { loadGithubAppConfig } from "./github/app-config.ts";
@@ -35,25 +31,8 @@ import { createGithubCatalog, type GithubCatalog } from "./github/catalog.ts";
 import { createExecutor, expireApprovals, type Executor } from "./issue-to-pr.ts";
 import { jobDraftRoutes } from "./job-drafts/routes.ts";
 import { reapExpiredLeases } from "./jobs.ts";
-import { monitoringRoutes } from "./monitoring/routes.ts";
-import { createMonitoring, type Monitoring } from "./monitoring/service.ts";
 import { createHub, type Hub } from "./notify.ts";
-import { createPushDispatcher, type PushDispatcher } from "./push/dispatcher.ts";
-import { loadOrCreatePushKeys } from "./push/keys.ts";
-import { pushRoutes } from "./push/routes.ts";
-import { createWebPushSender, type PushSender } from "./push/sender.ts";
-import { deepDiveOps, type DeepDives } from "./plans/deep-dives.ts";
-import { createPlanExecutor } from "./plans/executor.ts";
-import { planRoutes } from "./plans/routes.ts";
-import { researchDomainRoutes } from "./research/domain-routes.ts";
-import { opportunityRoutes } from "./research/opportunities/routes.ts";
-import { engineDeps } from "./research/deep/loop.ts";
-import { deepDiveRoutes } from "./research/deep/routes.ts";
-import { createDeepDiver, type DeepDiver } from "./research/deep/service.ts";
-import { researchRoutes } from "./research/routes.ts";
-import { createResearch, type Research } from "./research/service.ts";
 import { githubRoutes } from "./routes/github.ts";
-import { homeRoutes } from "./routes/home.ts";
 import { jobHistoryRoutes } from "./routes/job-history.ts";
 import { notificationRoutes } from "./routes/notifications.ts";
 import { ownerRoutes } from "./routes/owner.ts";
@@ -62,7 +41,6 @@ import { setupRoutes } from "./routes/setup.ts";
 import { systemRoutes } from "./routes/system.ts";
 import { workspaceRoutes } from "./routes/workspaces.ts";
 import { emergencyStopEngaged } from "./system.ts";
-import { voiceRoutes } from "./voice/routes.ts";
 
 export type Deps = {
   config: Config;
@@ -73,13 +51,6 @@ export type Deps = {
   /** null until the GitHub App is set up. */
   github: GithubCatalog | null;
   executor: Executor;
-  research: Research;
-  diver: DeepDiver;
-  monitoring: Monitoring;
-  /** The researcher's deep dives, as Talk proposals and plan steps run them. */
-  deepDives: DeepDives;
-  /** Phone push: the VAPID public key browsers subscribe with (null = unavailable, `problem` says why). */
-  push: { publicKey: string | null; problem: string | null; dispatcher: PushDispatcher };
 };
 
 const REAPER_INTERVAL_MS = 5_000;
@@ -128,15 +99,13 @@ export const trustedProxy = (hops: number) => (address: string, hop: number) => 
   return hop < hops && family !== 0 && PROXY_PEERS.check(address, family === 6 ? "ipv6" : "ipv4");
 };
 
-/** Test seams: `logStream` is where the logger writes (stdout otherwise); `pushSender` replaces web-push. */
+/** Test seam: `logStream` is where the logger writes (stdout otherwise). */
 export async function buildApp(
   config: Config,
-  { logStream, pushSender }: { logStream?: { write(msg: string): void }; pushSender?: PushSender } = {},
+  { logStream }: { logStream?: { write(msg: string): void } } = {},
 ) {
   // Missing file = not set up yet (API runs, sign-in explains how); a malformed or world-readable one fails fast.
   const github = loadGithubAppConfig(config.githubAppFile);
-  // Created on first start; a malformed or world-readable one fails fast too.
-  const pushKeys = loadOrCreatePushKeys(config.pushFile, config.publicOrigin);
   const app = Fastify({
     logger:
       config.logLevel === "silent"
@@ -180,16 +149,6 @@ export async function buildApp(
   const auth = createAuth(config, db, github);
   const catalog = github ? createGithubCatalog(github, app.log) : null;
   const executor = createExecutor(db, catalog, app.log);
-  const research = createResearch(db, app.log, shutdown.signal);
-  const diver = createDeepDiver(db, engineDeps(config), app.log, shutdown.signal);
-  const monitoring = createMonitoring(db, app.log, shutdown.signal);
-  if (pushKeys.problem) app.log.warn(pushKeys.problem);
-  const pushDispatcher = createPushDispatcher({
-    db,
-    sender: pushKeys.keys ? (pushSender ?? createWebPushSender(pushKeys.keys)) : null,
-    log: app.log,
-    timezone: config.ownerTimezone,
-  });
   const deps: Deps = {
     config,
     db,
@@ -198,18 +157,7 @@ export async function buildApp(
     shutdown: shutdown.signal,
     github: catalog,
     executor,
-    research,
-    diver,
-    monitoring,
-    deepDives: deepDiveOps({ db, config, diver }),
-    push: {
-      publicKey: pushKeys.keys?.publicKey ?? null,
-      problem: pushKeys.problem,
-      dispatcher: pushDispatcher,
-    },
   };
-
-  const planExecutor = createPlanExecutor(deps, app.log);
 
   app.addHook("onRequest", async (request, reply) => {
     reply.header("x-request-id", request.id);
@@ -323,29 +271,14 @@ export async function buildApp(
   await app.register(async (scope) =>
     ownerRoutes(scope, deps)
       .then(() => githubRoutes(scope, deps))
-      .then(() => cloudHandoffRoutes(scope, deps))
       .then(() => systemRoutes(scope, deps))
       .then(() => workspaceRoutes(scope, deps))
       .then(() => notificationRoutes(scope, deps))
-      .then(() => pushRoutes(scope, deps))
-      .then(() => businessRoutes(scope, deps))
-      .then(() => conversationRoutes(scope, deps))
-      .then(() => researchRoutes(scope, deps))
-      .then(() => researchDomainRoutes(scope, deps))
-      .then(() => opportunityRoutes(scope, deps, github))
-      .then(() => deepDiveRoutes(scope, deps))
-      .then(() => automationRoutes(scope, deps))
-      .then(() => monitoringRoutes(scope, deps))
       .then(() => agentRoutes(scope, deps))
-      .then(() => planRoutes(scope, deps))
       .then(() => jobHistoryRoutes(scope, deps))
       .then(() => jobDraftRoutes(scope, deps, github))
-      .then(() => voiceRoutes(scope, deps))
-      .then(() => homeRoutes(scope, deps))
       .then(() => setupRoutes(scope, deps)),
   );
-  // n8n's signed trigger: its own scope, outside the owner session (like the runner routes).
-  await app.register(async (scope) => automationTriggerRoute(scope, deps));
   await app.register(async (scope) => runnerRegisterRoute(scope, deps));
   await app.register(async (scope) => runnerRoutes(scope, deps));
 
@@ -354,11 +287,8 @@ export async function buildApp(
     await app.register(fastifyStatic, {
       root: WEB_DIST,
       setHeaders: (res, file) => {
-        // The service worker and manifest must never be served stale: browsers check them for updates.
-        if (file.endsWith(`${sep}sw.js`)) {
-          res.header("cache-control", "no-cache");
-          res.header("service-worker-allowed", "/");
-        } else if (file.endsWith(".webmanifest")) res.header("cache-control", "no-cache");
+        // The manifest must never be served stale: browsers check it for updates.
+        if (file.endsWith(".webmanifest")) res.header("cache-control", "no-cache");
       },
     });
   app.setNotFoundHandler((request, reply) => {
@@ -392,8 +322,6 @@ export async function buildApp(
   let reaper: NodeJS.Timeout | undefined;
   let reaping = false; // a slow tick never overlaps the next one
   const reap = async () => {
-    // Its own coalescing pass: a slow push service never holds up lease expiry.
-    pushDispatcher.kick();
     if (reaping) return;
     reaping = true;
     try {
@@ -404,9 +332,6 @@ export async function buildApp(
         expireApprovals(db).then((n) => {
           if (n > 0) app.log.info({ count: n }, "pending approvals expired");
         }),
-        research.tick(),
-        monitoring.tick(),
-        planExecutor.tick(),
         Date.now() - reconciledAt >= APPROVAL_RECONCILE_INTERVAL_MS
           ? reconcileApprovals(APPROVAL_RECONCILE_GRACE_MS)
           : undefined,
@@ -420,7 +345,6 @@ export async function buildApp(
   app.addHook("onReady", async () => {
     reconciledAt = Date.now(); // the startup pass below covers every APPROVED row
     await reap();
-    await diver.reconcile(); // dives a restart interrupted fail (reservation kept); queued ones start
     reaper = setInterval(() => void reap(), REAPER_INTERVAL_MS);
     await reconcileApprovals(0);
   });
@@ -429,10 +353,6 @@ export async function buildApp(
     shutdown.abort(); // ends SSE streams and lease long-polls so close() doesn't wait on them
   });
   app.addHook("onClose", async () => {
-    await research.close(); // in-flight runs record their outcome before the pool closes
-    await diver.close();
-    await monitoring.drain();
-    await pushDispatcher.close();
     await hub.close();
     await pool.end();
   });

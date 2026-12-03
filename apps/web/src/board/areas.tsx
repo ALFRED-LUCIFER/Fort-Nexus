@@ -8,33 +8,29 @@ import {
   useRecentJobs,
   useRepositories,
   useRunners,
+  useSetup,
 } from "../lib/queries.ts";
 import type { Area } from "../router.tsx";
 import { AgentsByAgent, AgentsZone, useAgents } from "./agents.tsx";
 import { BUSINESS_AGENTS } from "./agentLabels.ts";
-import { BusinessZone, bizSub, useConnectors } from "./business.tsx";
-import { useHome } from "./home.tsx";
-import { AppNodes, appsSub, useMonitoredApps } from "./monitoring.tsx";
-import { PlansZone, plansSub, usePlans } from "./plans.tsx";
-import { ResearchZone, researchSub, useWatchlists } from "./research.tsx";
+import { RepoAttention } from "./repos.tsx";
 import { useScope } from "./scope.tsx";
+import { SetupSteps, setupMeta } from "./setup.tsx";
 import { CodeZone, SystemsZone } from "./zones.tsx";
 
 // The areas (PRD §D.3): the sidebar lists them with one live status line each; each one is a page in the middle
-// column (`area=`), and Today is the page without `area`. They replace the zoomable board's zones.
+// column (`area=`); Code is the page without `area`.
 
 export type AreaId = Exclude<Area, "list">;
-export type AreaKey = AreaId | "today";
+export type AreaKey = AreaId;
 
 export interface AreaInfo {
   id: AreaKey;
   label: string;
   /** The sidebar's status line: short, live, in words. */
   line: string;
-  /** Set when the line needs the owner (an open incident): the dot's colour, always next to the words. */
+  /** Set when the line needs the owner: the dot's colour, always next to the words. */
   alert?: string;
-  /** Today's count of decisions waiting. */
-  count?: number;
   /** The page's subtitle (longer than `line`) and title band tint. */
   sub: string;
   tint: string;
@@ -71,34 +67,14 @@ export function useAreas() {
     github.data?.configured === true && github.data.installations.length > 0 && scope.ready,
     projectId,
   );
-  const connectors = useConnectors();
-  const watchlists = useWatchlists();
-  const apps = useMonitoredApps(projectId, scope.ready);
   const agents = useAgents(projectId);
-  const plans = usePlans();
-  const home = useHome();
   const hiddenAgents = scope.shown.business ? undefined : BUSINESS_AGENTS;
 
-  const waiting = home.data?.headline.decisionsWaiting;
   const repoCount = repos.data?.items.length;
   const running = jobs.data?.items.filter((j) => j.status === "RUNNING").length;
-  const incidents = apps.data?.filter((a) => a.openIncidentId).length ?? 0;
-  const failing = apps.data?.some((a) => a.health === "DOWN" || a.health === "DEGRADED");
   const agentCount = agents.data?.filter((a) => !hiddenAgents?.has(a.agent)).length;
-  const plansLine = [plansSub(plans.data), queued.data && queued.data !== "0" ? `${queued.data} queued` : ""]
-    .filter(Boolean)
-    .join(" · ");
-  const systems = [appsSub(apps.data), sysSub(runners.data)].filter(Boolean).join(" · ");
 
   const all: AreaInfo[] = [
-    {
-      id: "today",
-      label: "Today",
-      line: waiting === undefined ? "" : waiting ? `${waiting} waiting on you` : "nothing waiting",
-      count: waiting,
-      sub: "",
-      tint: "transparent",
-    },
     {
       id: "code",
       ws: "dev",
@@ -118,29 +94,9 @@ export function useAreas() {
       id: "systems",
       ws: "dev",
       label: "Systems",
-      line: incidents
-        ? plural(incidents, "open incident")
-        : failing
-          ? appsSub(apps.data)
-          : sysSub(runners.data) || appsSub(apps.data),
-      alert: incidents ? "var(--coral)" : failing ? "var(--amber)" : undefined,
-      sub: systems,
+      line: sysSub(runners.data),
+      sub: sysSub(runners.data),
       tint: "oklch(0.80 0.07 32 / .14)",
-    },
-    {
-      id: "business",
-      ws: "business",
-      label: "Business",
-      line: bizSub(connectors.data),
-      sub: bizSub(connectors.data),
-      tint: "oklch(0.85 0.07 70 / .18)",
-    },
-    {
-      id: "research",
-      label: "Research",
-      line: researchSub(watchlists.data),
-      sub: researchSub(watchlists.data),
-      tint: "oklch(0.80 0.05 290 / .14)",
     },
     {
       id: "agents",
@@ -149,20 +105,13 @@ export function useAreas() {
       sub: agentCount === undefined ? "" : `${plural(agentCount, "agent")} · scoped tools`,
       tint: "oklch(0.80 0.06 155 / .14)",
     },
-    {
-      id: "plans",
-      label: "Plans",
-      line: plansLine,
-      sub: plansLine,
-      tint: "oklch(0.85 0.06 95 / .18)",
-    },
   ];
   return {
     /** False until the workspaces are known: which areas exist depends on them ("Dev only"). */
     ready: scope.ready,
     list: all.filter((a) => !a.ws || scope.shown[a.ws]),
     runner: preferredRunner(runners.data),
-    queries: { runners, jobs, queued, github, repos, watchlists, agents },
+    queries: { runners, jobs, queued, github, repos, agents },
     hiddenAgents,
   };
 }
@@ -179,7 +128,7 @@ export function AreaLinks({ areas, current }: { areas: Areas; current: AreaKey |
         <p role="status" className="sr-only">
           Loading areas…
         </p>
-        {[0, 1, 2, 3, 4].map((i) => (
+        {[0, 1, 2].map((i) => (
           <span key={i} aria-hidden="true" className="flex flex-col gap-1.5 px-3 py-2.5">
             <span className="h-[15px] w-20 rounded-md bg-hair" />
             <span className="h-[11px] w-28 rounded-md bg-hair" />
@@ -196,7 +145,7 @@ export function AreaLinks({ areas, current }: { areas: Areas; current: AreaKey |
             <li key={a.id}>
               <Link
                 to="/"
-                search={{ ...keep, area: a.id === "today" ? undefined : a.id }}
+                search={{ ...keep, area: a.id === "code" ? undefined : a.id }}
                 activeOptions={{ exact: true }}
                 aria-current={active ? "page" : undefined}
                 className={`flex flex-col gap-1 rounded-[14px] border px-3 py-2.5 no-underline transition-colors ${active ? "border-line bg-glass2 shadow-[0_1px_3px_rgba(0,0,0,.12)]" : "border-transparent hover:bg-hair"}`}
@@ -207,14 +156,6 @@ export function AreaLinks({ areas, current }: { areas: Areas; current: AreaKey |
                   >
                     {a.label}
                   </span>
-                  {!!a.count && (
-                    <span
-                      aria-hidden="true"
-                      className="min-w-[20px] rounded-full bg-amber px-1.5 py-[3px] text-center font-mono text-[11px] leading-none text-onacc"
-                    >
-                      {a.count}
-                    </span>
-                  )}
                 </span>
                 {a.line && (
                   <span className="flex min-w-0 items-center gap-1.5 font-mono text-[11px] leading-snug text-ink2">
@@ -249,27 +190,44 @@ export function AreaPage({
   open: (drawer: string) => void;
 }) {
   const scope = useScope();
+  const setup = useSetup(scope.ready, scope.project?.id);
   const info = areas.list.find((a) => a.id === area);
   const q = areas.queries;
   const body: Record<AreaId, () => ReactNode> = {
     code: () => (
-      <CodeZone
-        projectName={scope.project?.name}
-        github={q.github}
-        repos={q.repos}
-        query={q.jobs}
-        runners={q.runners.data}
-        onOpen={(id) => open(`run:${id}`)}
-        onOpenRepo={(id) => open(`repo:${id}`)}
-      />
+      <div className="flex flex-col gap-7">
+        {setup.data && !setup.data.ready && (
+          <PageSection id="code-setup" title="Before NEXUS can work" meta={setupMeta(setup.data)}>
+            <SetupSteps status={setup.data} />
+          </PageSection>
+        )}
+        {/* Waits for the scope, rather than showing "all installed" first. */}
+        {scope.ready &&
+          scope.ws !== "business" &&
+          q.github.data?.configured &&
+          q.github.data.installations.length > 0 && (
+            <PageSection
+              id="code-attention"
+              title={
+                scope.project ? `Your repositories · ${scope.project.name}` : "Repositories · all installed"
+              }
+              meta="failing CI and pull requests to review first · GitHub"
+            >
+              <RepoAttention onOpenAll={() => open("repos")} />
+            </PageSection>
+          )}
+        <CodeZone
+          projectName={scope.project?.name}
+          github={q.github}
+          repos={q.repos}
+          query={q.jobs}
+          runners={q.runners.data}
+          onOpen={(id) => open(`run:${id}`)}
+          onOpenRepo={(id) => open(`repo:${id}`)}
+        />
+      </div>
     ),
-    systems: () => (
-      <SystemsZone query={q.runners}>
-        <AppNodes onOpenIncident={(id) => open(`incident:${id}`)} onOpenSystems={() => open("systems")} />
-      </SystemsZone>
-    ),
-    business: () => <BusinessZone onOpen={() => open("business")} />,
-    research: () => <ResearchZone watchlists={q.watchlists} onOpen={() => open("research")} />,
+    systems: () => <SystemsZone query={q.runners} />,
     agents: () => (
       <AgentsArea
         query={q.agents}
@@ -278,7 +236,6 @@ export function AreaPage({
         hide={areas.hiddenAgents}
       />
     ),
-    plans: () => <PlansZone onOpen={(id) => open(`plan:${id}`)} />,
   };
   return (
     <div className="flex flex-col gap-6 pb-6">
@@ -314,5 +271,29 @@ function AgentsArea(props: Parameters<typeof AgentsZone>[0]) {
       </div>
       {by === "cards" ? <AgentsZone {...props} /> : <AgentsByAgent {...props} />}
     </div>
+  );
+}
+
+function PageSection({
+  id,
+  title,
+  meta,
+  children,
+}: {
+  id: string;
+  title: string;
+  meta: string;
+  children: ReactNode;
+}) {
+  return (
+    <section aria-labelledby={id} className="flex min-w-0 flex-col gap-3.5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2.5 gap-y-1">
+        <h3 id={id} className="kicker m-0 tracking-[.12em] text-ink2">
+          {title}
+        </h3>
+        <span className="font-mono text-[11px] text-ink3">{meta}</span>
+      </div>
+      {children}
+    </section>
   );
 }

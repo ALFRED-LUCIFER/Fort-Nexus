@@ -1,4 +1,4 @@
-import { and, count, desc, eq, isNull, notInArray, or } from "drizzle-orm";
+import { and, count, desc, eq, isNull, or } from "drizzle-orm";
 import { StuckReport } from "@nexus/contracts";
 import type {
   Approval,
@@ -16,7 +16,6 @@ import type { Db, Tx } from "./db/index.ts";
 import { approvals, jobs, notifications } from "./db/schema.ts";
 import { notFound } from "./errors.ts";
 import { ownerActor, type NewEvent } from "./jobs.ts";
-import { hiddenInApp } from "./push/service.ts";
 
 // FR-NTF-01/02/04/05/06: verified events → one deduplicated notification each, written in the event's own
 // transaction. Text is built from recorded facts only (PRD §15.3), never from agent narration.
@@ -79,81 +78,6 @@ export const notifySecurity = (
   tx: Tx,
   d: { ownerId: string; dedupKey: string; title: string; body: string },
 ) => insert(tx, [{ ...d, projectId: null, category: "SECURITY_CRITICAL" }]);
-
-/** A Chief of Staff plan finished (FR-AGT-01): one notice per plan and final status. */
-export const notifyPlan = (
-  tx: Tx,
-  d: { ownerId: string; projectId: string; planId: string; done: boolean; title: string; body: string },
-) =>
-  insert(tx, [
-    {
-      ownerId: d.ownerId,
-      projectId: d.projectId,
-      planId: d.planId,
-      category: d.done ? "TASK_DONE" : "TASK_FAILED",
-      dedupKey: `plan:${d.planId}:${d.done ? "COMPLETED" : "FAILED"}`,
-      title: d.title,
-      body: d.body,
-    },
-  ]);
-
-/** FR-RES-08: a research run finished with new findings. Once per run; nothing when it found nothing new. */
-export async function notifyResearchBrief(
-  tx: Tx,
-  d: { ownerId: string; projectId: string; runId: string; newFindings: number; top: string | null },
-) {
-  if (d.newFindings < 1) return;
-  const n = d.newFindings;
-  await insert(tx, [
-    {
-      ownerId: d.ownerId,
-      projectId: d.projectId,
-      researchRunId: d.runId,
-      category: "INFORMATIONAL",
-      dedupKey: `research_run:${d.runId}:BRIEF`,
-      title: `Research brief ready · ${n} new ${n === 1 ? "finding" : "findings"}`,
-      // The top title is feed text: quoted and labelled as the source's words, never NEXUS's.
-      body: d.top
-        ? `Top finding (as its source titles it, unverified): “${clip(d.top, 200)}”. Open the brief to see every finding with its sources.`
-        : "Open the brief to see every finding with its sources.",
-    },
-  ]);
-}
-
-/**
- * A deep dive finished: COMPLETED or FAILED, from its recorded status (never from model text). CANCELLED never
- * notifies: only the owner (or their emergency stop) cancels.
- */
-export async function notifyDeepDive(
-  tx: Tx,
-  d: {
-    ownerId: string;
-    projectId: string;
-    deepDiveId: string;
-    status: "COMPLETED" | "FAILED" | "CANCELLED";
-    question: string;
-    opportunityId: string | null;
-  },
-) {
-  if (d.status === "CANCELLED") return;
-  const done = d.status === "COMPLETED";
-  await insert(tx, [
-    {
-      ownerId: d.ownerId,
-      projectId: d.projectId,
-      deepDiveId: d.deepDiveId,
-      opportunityId: done ? d.opportunityId : null,
-      category: done ? "TASK_DONE" : "TASK_FAILED",
-      dedupKey: `deep_dive:${d.deepDiveId}:${d.status}`,
-      title: `${done ? "Deep dive finished" : "Deep dive failed"} · ${clip(d.question, 120)}`,
-      body: !done
-        ? "Nothing was published. Open the deep dive to see what happened."
-        : d.opportunityId
-          ? "The report is ready, and the AI researcher noticed an opportunity backed by verified evidence. Review it before acting."
-          : "The report is ready. Open it to review each claim and its evidence.",
-    },
-  ]);
-}
 
 // ── Job and approval events ──
 
@@ -413,13 +337,7 @@ export async function listNotifications(
   ownerId: string,
   q: ListNotificationsQuery,
 ): Promise<NotificationList> {
-  // Categories the owner switched off for the Inbox (Settings → Notifications) are left out of the list and count.
-  const hidden = await hiddenInApp(db, ownerId);
-  const mine = and(
-    eq(notifications.ownerId, ownerId),
-    inProject(q.projectId),
-    hidden.length > 0 ? notInArray(notifications.category, hidden) : undefined,
-  );
+  const mine = and(eq(notifications.ownerId, ownerId), inProject(q.projectId));
   const rows = await db
     .select()
     .from(notifications)

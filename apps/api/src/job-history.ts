@@ -14,7 +14,7 @@ import type { Db } from "./db/index.ts";
 import { aiSpend, approvals, jobs, runEvents, workspaces, type AiSpendSource } from "./db/schema.ts";
 import { HttpError } from "./errors.ts";
 import { notBaselineRun, toJobDto } from "./jobs.ts";
-import { localDate } from "./research/schedule.ts";
+import { localDate } from "./local-date.ts";
 import { resolveProject } from "./workspaces.ts";
 
 // Jobs wave A: the Jobs page and agent performance, from NEXUS's own records only (FR-OBS-03/04, §D.4).

@@ -53,7 +53,7 @@ The page is read-only on purpose: a mistake from a phone could cut off the conne
 
 ## 5. Phone push
 
-With the tailnet URL working, install NEXUS on the phone (iPhone: Safari → Share → Add to Home Screen) and turn push on in Settings → Notifications: `docs/runbooks/push.md`.
+With the tailnet URL working, install NEXUS on the phone (iPhone: Safari → Share → Add to Home Screen). Phone push was removed with the personal-assistant features.
 
 ## Fallback: Cloudflare Tunnel + Access
 

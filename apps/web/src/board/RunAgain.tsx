@@ -4,7 +4,7 @@ import { Link, getRouteApi } from "@tanstack/react-router";
 import { onlineManager, useMutation, useQueryClient } from "@tanstack/react-query";
 import { isTerminal, type Job } from "@nexus/contracts";
 import { api, keys } from "../lib/api.ts";
-import { ghostBtn, primaryBtn } from "./deepDive.tsx";
+import { ghostBtn, primaryBtn } from "./ui.ts";
 import { useScope, type Scope } from "./scope.tsx";
 
 const route = getRouteApi("/");
@@ -43,7 +43,6 @@ export function useKeepFixing(job: Job, scopeNoteId?: string) {
     networkMode: "always",
     onSuccess: (res) => {
       void queryClient.invalidateQueries({ queryKey: keys.jobs });
-      void queryClient.invalidateQueries({ queryKey: keys.homeAll });
       void queryClient.invalidateQueries({ queryKey: keys.approvals });
       void navigate({ search: { ...scope.keep, drawer: `run:${res.jobId}` } });
     },
@@ -132,7 +131,6 @@ export function RunAgain({
     networkMode: "always",
     onSuccess: (res) => {
       void queryClient.invalidateQueries({ queryKey: keys.jobs });
-      void queryClient.invalidateQueries({ queryKey: keys.homeAll });
       void navigate({ search: { ...scope.keep, drawer: `run:${res.jobId}` } });
     },
   });

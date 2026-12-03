@@ -499,19 +499,3 @@ export function AgentProfilesSettings() {
     </>
   );
 }
-
-/** Talk: which Chief of Staff profile version a conversation pinned (FR-WKS-05). */
-export function PinnedProfile({ projectId, versionId }: { projectId: string; versionId: string | null }) {
-  const versions = useAgentVersions("CHIEF_OF_STAFF", projectId, !!versionId);
-  const v = versions.data?.find((x) => x.id === versionId);
-  return (
-    <span>
-      Chief of Staff{" "}
-      {!versionId
-        ? "default"
-        : v
-          ? `v${v.version}${v.level === "WORKSPACE" ? " (workspace)" : ""}`
-          : "pinned version"}
-    </span>
-  );
-}

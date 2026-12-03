@@ -8,12 +8,9 @@ import {
   type JobStatus,
 } from "@nexus/contracts";
 import { api, keys } from "../lib/api.ts";
-import { primaryBtn } from "./deepDive.tsx";
+import { primaryBtn } from "./ui.ts";
 import { useKeepFixing } from "./RunAgain.tsx";
-import { withTranscript } from "./Talk.tsx";
-import { useScope } from "./scope.tsx";
 import type { KeepFixingState, LoopView, StuckView } from "./loopEvents.ts";
-import { MicButton, VoiceHud, VoiceProblems, micScopeBlock, usePushToTalk } from "./voice.tsx";
 
 const subscribeOnline = (notify: () => void) => onlineManager.subscribe(notify);
 const isOnline = () => onlineManager.isOnline();
@@ -59,7 +56,6 @@ export function JobFeedback({
   view: LoopView;
 }) {
   const queryClient = useQueryClient();
-  const scope = useScope();
   const online = useSyncExternalStore(subscribeOnline, isOnline);
   const fix = useKeepFixing(job);
   const ended = isTerminal(status);
@@ -68,7 +64,6 @@ export function JobFeedback({
   const sent = useRef<{ text: string; key: string } | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const ids = { input: useId(), help: useId(), count: useId(), why: useId() };
-  const ptt = usePushToTalk(scope.project?.id);
 
   const list = useQuery({
     queryKey: keys.jobFeedback(job.id),
@@ -213,17 +208,7 @@ export function JobFeedback({
               aria-invalid={over > 0 ? true : undefined}
               className="min-w-0 flex-1 resize-y rounded-xl border border-hair bg-card px-3 py-2 text-[13px] leading-[1.5] text-ink outline-none placeholder:text-ink3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal"
             />
-            <MicButton
-              ptt={ptt}
-              onTranscript={(spoken) => {
-                setText((t) => withTranscript(t, spoken));
-                inputRef.current?.focus();
-              }}
-              blocked={micScopeBlock(scope)}
-            />
           </div>
-          <VoiceHud ptt={ptt} onEnd={ptt.cancel} />
-          <VoiceProblems ptt={ptt} />
           <p id={ids.help} className="m-0 text-[12px] leading-[1.45] text-ink3">
             {help} Enter sends; Shift+Enter starts a new line.
           </p>

@@ -15,7 +15,7 @@ import {
 } from "@nexus/contracts";
 import { createDb, type Db } from "../src/db/index.ts";
 import { aiSpend, approvals, jobs, projects, runEvents, user, workspaces } from "../src/db/schema.ts";
-import { localDate } from "../src/research/schedule.ts";
+import { localDate } from "../src/local-date.ts";
 import { createTestApp, ownerSession, type TestApp } from "./helpers/owner-session.ts";
 
 // Jobs wave A: GET /v1/jobs/history and GET /v1/agents/performance over seeded source records, in a non-UTC owner

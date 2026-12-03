@@ -199,7 +199,7 @@ export async function assertProjectActive(tx: Tx, projectId: string) {
 export type ProjectScope = { workspaceId: string; projectId: string; mode: WorkspaceMode };
 
 /**
- * P1 modules (research, business, talk, monitoring, automations): the owner's project, or 404. `write` refuses an
+ * Project-scoped modules: the owner's project, or 404. `write` refuses an
  * archived project (409); `mode` refuses the other workspace (403). Never falls back to another project.
  */
 export async function resolveProject(

@@ -80,42 +80,16 @@ describe("Developer profile for direct issue jobs", () => {
     expect(again.json().jobId).toBe(first.json().jobId);
   });
 
-  it("without a model in the profile the lease names none; a plan step's job never gets one", async () => {
+  it("without a model in the profile the lease names none", async () => {
     expect((await setProfile({ model: undefined })).statusCode).toBe(200);
     await k.createIssueJob();
     const l = await k.lease();
     expect(l.task?.model).toBeUndefined();
-
-    await k.sql.query(`update jobs set status = 'FAILED', lease_expires_at = null where id = $1`, [l.jobId]);
-    expect((await setProfile()).statusCode).toBe(200);
-    const planned = await k.createIssueJob();
-    await k.sql.query(`update jobs set idempotency_key = $2 where id = $1`, [
-      planned.json().jobId,
-      `plan:${randomUUID()}:0`,
-    ]);
-    expect((await k.lease()).task?.model).toBeUndefined();
   });
 });
 
-describe("the plan: key namespace belongs to the plan executor", () => {
-  it("is refused as a caller's Idempotency-Key on create, run again and keep fixing", async () => {
-    expect((await setProfile()).statusCode).toBe(200);
-    const bad = "plan:12345678";
-    const create = await k.createIssueJob({}, bad as never);
-    expect(create.statusCode, create.body).toBe(400);
-    expect(create.json().error.code).toBe("VALIDATION_FAILED");
-
-    const id = await k.stoppedJob();
-    for (const route of ["retry", "keep-fixing"]) {
-      const res = await k.owner("POST", `/v1/jobs/${id}/${route}`, { key: bad });
-      expect(res.statusCode, res.body).toBe(400);
-    }
-    expect((await k.sql.query(`select 1 from jobs where idempotency_key = $1`, [bad])).rowCount).toBe(0);
-  });
-});
-
-describe("the profile covers every owner-started issue job, not plan steps", () => {
-  it("caps a draft-created and an automation-created job, keeps a smaller budget, and leaves plan steps alone", async () => {
+describe("the profile covers every owner-started issue job", () => {
+  it("caps a draft-created job and keeps a smaller budget", async () => {
     expect((await setProfile()).statusCode).toBe(200);
     const seed = await k.createIssueJob();
     const [row] = (
@@ -136,8 +110,6 @@ describe("the profile covers every owner-started issue job, not plan steps", () 
       return (job.request as { budget: { maxCostUsd: number; maxTurns: number } }).budget;
     };
     expect(await make(`job-draft:${randomUUID()}`, 5)).toMatchObject({ maxCostUsd: 1.5, maxTurns: 10 });
-    expect(await make(`automation:${randomUUID()}:x`, 5)).toMatchObject({ maxCostUsd: 1.5, maxTurns: 10 });
-    expect(await make(`automation:${randomUUID()}:y`, 0.5)).toMatchObject({ maxCostUsd: 0.5, maxTurns: 10 });
-    expect(await make(`plan:${randomUUID()}:0`, 5)).toMatchObject({ maxCostUsd: 5, maxTurns: 60 });
+    expect(await make(`job-draft:${randomUUID()}`, 0.5)).toMatchObject({ maxCostUsd: 0.5, maxTurns: 10 });
   });
 });

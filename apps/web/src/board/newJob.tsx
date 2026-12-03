@@ -21,7 +21,6 @@ import {
   useRepositories,
   useRunners,
 } from "../lib/queries.ts";
-import { AiError } from "./aiInference.tsx";
 import { Drawer, DrawerHeader, DrawerState } from "./Drawer.tsx";
 import { githubSetupHint } from "./github.tsx";
 import { useScope, type Scope } from "./scope.tsx";
@@ -90,7 +89,6 @@ export function useCreateJobDraft(onCreated?: () => void) {
       setLast(null);
       queryClient.setQueryData(keys.jobDraft(d.id), d);
       void queryClient.invalidateQueries({ queryKey: LISTS });
-      void queryClient.invalidateQueries({ queryKey: keys.homeAll });
       onCreated?.();
       void navigate({ search: { ...scope.keep, drawer: `jobdraft:${d.id}` } });
     },
@@ -281,7 +279,9 @@ function NewJobForm() {
       </div>
       {drafting.error && !drafting.pending && (
         <div className="flex flex-col gap-1">
-          <AiError error={drafting.error} />
+          <p role="alert" className="m-0 text-[12.5px] leading-snug text-coral">
+            {drafting.error.message}
+          </p>
           <p className="m-0 text-[12px] text-ink3">Draft it again: the same words are drafted once.</p>
         </div>
       )}
@@ -403,7 +403,6 @@ function DraftBody({ d, stale }: { d: JobDraft; stale: Error | null }) {
   const saved = (next: JobDraft) => {
     queryClient.setQueryData(keys.jobDraft(d.id), next);
     void queryClient.invalidateQueries({ queryKey: LISTS });
-    void queryClient.invalidateQueries({ queryKey: keys.homeAll });
   };
   const makePreview = useMutation({
     mutationFn: async ({ edits, runner }: { edits: UpdateJobDraftRequest | null; runner: string }) => {

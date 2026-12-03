@@ -67,7 +67,7 @@ describe("Settings → Remote access", () => {
     open(() => Promise.reject(new TypeError("Failed to fetch")));
     expect(await screen.findByText("This device is offline")).toBeTruthy();
     expect(screen.getByText(/can't be asked for the status/)).toBeTruthy();
-    expect(screen.queryByText("Loading…")).toBeNull();
+    expect(within(screen.getByRole("dialog")).queryByText("Loading…")).toBeNull();
   });
 
   it("keeps the last status on screen, labelled, when the browser goes offline", async () => {

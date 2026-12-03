@@ -70,7 +70,6 @@ function RunBody({ jobId }: { jobId: string }) {
   useEffect(() => {
     if (terminal || stream === "ended") {
       void queryClient.invalidateQueries({ queryKey: keys.jobs });
-      void queryClient.invalidateQueries({ queryKey: keys.homeAll });
     }
   }, [terminal, stream, queryClient]);
 
@@ -85,7 +84,6 @@ function RunBody({ jobId }: { jobId: string }) {
   useEffect(() => {
     if (!gateEvents) return;
     void queryClient.invalidateQueries({ queryKey: keys.approvalsBy({ jobId }) });
-    void queryClient.invalidateQueries({ queryKey: keys.homeAll });
   }, [gateEvents, jobId, queryClient]);
 
   const cancel = useMutation({
@@ -93,7 +91,6 @@ function RunBody({ jobId }: { jobId: string }) {
     onSuccess: (j) => {
       queryClient.setQueryData(keys.job(jobId), j);
       void queryClient.invalidateQueries({ queryKey: keys.jobs });
-      void queryClient.invalidateQueries({ queryKey: keys.homeAll });
       void queryClient.invalidateQueries({ queryKey: keys.approvals });
     },
   });

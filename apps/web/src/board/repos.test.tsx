@@ -132,7 +132,7 @@ const step = (
 ): SetupStep => ({
   key,
   done,
-  optional: key === "WEB_SEARCH" || key === "CLAUDE_CLOUD",
+  optional: false,
   detail,
   runbook: null,
   ...over,
@@ -147,10 +147,6 @@ const NOT_READY: SetupStatus = {
       runbook: "docs/runbooks/ai-provider.md",
     }),
     step("RUNNER", true, "Runner test-host is online."),
-    step("WEB_SEARCH", false, "Web search isn't set up.", { runbook: "docs/runbooks/web-search.md" }),
-    step("CLAUDE_CLOUD", false, "No routine in ~/.nexus/claude-cloud.json yet.", {
-      runbook: "docs/runbooks/claude-cloud.md",
-    }),
   ],
 };
 
@@ -299,10 +295,9 @@ describe("repo drawer details (FR-GH-05)", () => {
   });
 });
 
-describe("Home: setup checklist and repositories", () => {
+describe("Code page: setup checklist and repositories", () => {
   const home = (extra: Parameters<typeof mockFetch>[0] = {}) =>
     app({
-      "GET /v1/research/opportunities": () => json({ items: [] }),
       "GET /v1/setup": () => json(NOT_READY),
       ...extra,
     });
@@ -320,12 +315,8 @@ describe("Home: setup checklist and repositories", () => {
       "To do",
       "To do",
       "✓ Done",
-      "Optional",
-      "Optional",
     ]);
     expect(within(items[2]!).getByText("docs/runbooks/ai-provider.md")).toBeTruthy();
-    expect(within(items[5]!).getByText("Claude cloud handoff")).toBeTruthy();
-    expect(within(items[5]!).getByText("docs/runbooks/claude-cloud.md")).toBeTruthy();
     await user.click(within(items[1]!).getByRole("button", { name: "Choose repositories" }));
     expect(router.state.location.search).toMatchObject({ drawer: "repos:choose" });
   });
@@ -401,12 +392,12 @@ describe("Dev only (Settings → Workspaces)", () => {
     expect(within(scope).queryByRole("group", { name: "Workspace" })).toBeNull();
   });
 
-  it("a hidden workspace in the URL shows Dev instead, and its area falls back to Today", async () => {
+  it("a hidden workspace in the URL shows Dev instead, and its area falls back to Code", async () => {
     app({ "GET /v1/workspaces": () => json(devOnly), "GET /v1/agents": () => json({ items: [] }) });
     renderApp("/?ws=business&area=business");
     const scope = await screen.findByRole("navigation", { name: "Scope" });
     expect(await within(scope).findByText("Dev")).toBeTruthy();
-    expect(await screen.findByRole("main", { name: "Today" })).toBeTruthy();
+    expect(await screen.findByRole("main", { name: "Code" })).toBeTruthy();
   });
 
   it("the switch hides Business (audited by the API) and can't hide the last shown workspace", async () => {

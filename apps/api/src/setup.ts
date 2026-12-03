@@ -1,19 +1,12 @@
 import { and, count, eq, isNull } from "drizzle-orm";
-import {
-  CLOUD_HANDOFF_RUNBOOK,
-  GITHUB_SETUP_COMMAND,
-  type SetupStatus,
-  type SetupStep,
-} from "@nexus/contracts";
+import { GITHUB_SETUP_COMMAND, type SetupStatus, type SetupStep } from "@nexus/contracts";
 import { AI_RUNBOOK, loadAi } from "./ai.ts";
-import { loadCloudRoutines } from "./cloud-handoff/routine-config.ts";
 import type { Config } from "./config.ts";
 import type { Db } from "./db/index.ts";
 import { projectRepositories, projects, workspaces } from "./db/schema.ts";
 import { HttpError } from "./errors.ts";
 import type { GithubCatalog } from "./github/catalog.ts";
 import { ISSUES_RUNBOOK } from "./github/issues.ts";
-import { SEARCH_RUNBOOK, loadSearch } from "./research/web/search.ts";
 import { listRunners } from "./runners.ts";
 import { boundRepositoryIds } from "./workspaces.ts";
 
@@ -115,24 +108,11 @@ async function runnerStep(db: Db, ownerId: string): Promise<SetupStep> {
   );
 }
 
-async function searchStep(file: string): Promise<SetupStep> {
-  const r = await check(async () => (await loadSearch(file), "Web search is set up."));
-  return { key: "WEB_SEARCH", ...r, optional: true, runbook: SEARCH_RUNBOOK };
-}
-
-async function claudeCloudStep(file: string): Promise<SetupStep> {
-  const r = await check(async () => {
-    const n = (await loadCloudRoutines(file)).routines.length;
-    return `Claude cloud handoff is set up for ${n} ${n === 1 ? "repository" : "repositories"}.`;
-  });
-  return { key: "CLAUDE_CLOUD", ...r, optional: true, runbook: CLOUD_HANDOFF_RUNBOOK };
-}
-
 /** What NEXUS still needs before a job can go from words to a draft PR, checked live (FR-ACC, FR-RUN-01, FR-GH-01). */
 export async function setupStatus(
   deps: {
     db: Db;
-    config: Pick<Config, "aiFile" | "searchFile" | "claudeCloudFile">;
+    config: Pick<Config, "aiFile">;
     github: GithubCatalog | null;
   },
   ownerId: string,
@@ -143,8 +123,6 @@ export async function setupStatus(
     repositoriesStep(deps.db, ownerId, projectId),
     aiStep(deps.config.aiFile),
     runnerStep(deps.db, ownerId),
-    searchStep(deps.config.searchFile),
-    claudeCloudStep(deps.config.claudeCloudFile),
   ]);
   return {
     steps,

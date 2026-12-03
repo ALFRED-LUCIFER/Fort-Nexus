@@ -53,48 +53,12 @@ const Env = z.object({
     .min(1)
     .transform((p) => (p.startsWith("~/") ? join(homedir(), p.slice(2)) : p))
     .optional(),
-  // Business connector credentials: <dir>/<credentialRef>.json, mode 0600 (docs/runbooks/business-connector.md).
-  NEXUS_CONNECTORS_DIR: z
-    .string()
-    .min(1)
-    .transform((p) => (p.startsWith("~/") ? join(homedir(), p.slice(2)) : p))
-    .default(join(homedir(), ".nexus", "connectors")),
-  // Talk's model provider (ADR-0003); same file format as the runner's ~/.nexus/ai.json.
+  // The AI provider (ADR-0003); same file format as the runner's ~/.nexus/ai.json.
   NEXUS_AI_FILE: z
     .string()
     .min(1)
     .transform((p) => (p.startsWith("~/") ? join(homedir(), p.slice(2)) : p))
     .default(join(homedir(), ".nexus", "ai.json")),
-  // The researcher's web search provider key (docs/runbooks/web-search.md); mode 0600, like ai.json.
-  NEXUS_SEARCH_FILE: z
-    .string()
-    .min(1)
-    .transform((p) => (p.startsWith("~/") ? join(homedir(), p.slice(2)) : p))
-    .default(join(homedir(), ".nexus", "search.json")),
-  // Speech provider for push-to-talk and spoken replies (docs/runbooks/voice.md); mode 0600, like ai.json.
-  NEXUS_VOICE_FILE: z
-    .string()
-    .min(1)
-    .transform((p) => (p.startsWith("~/") ? join(homedir(), p.slice(2)) : p))
-    .default(join(homedir(), ".nexus", "voice.json")),
-  // VAPID keys for phone push (docs/runbooks/push.md): created on first start, mode 0600, like ai.json.
-  NEXUS_PUSH_FILE: z
-    .string()
-    .min(1)
-    .transform((p) => (p.startsWith("~/") ? join(homedir(), p.slice(2)) : p))
-    .default(join(homedir(), ".nexus", "push.json")),
-  // Claude Code routines that take issue handoffs (docs/runbooks/claude-cloud.md); mode 0600, like ai.json.
-  // Empty (as in .env.example) means the default path.
-  NEXUS_CLAUDE_CLOUD_FILE: z
-    .string()
-    .optional()
-    .transform((p) =>
-      !p
-        ? join(homedir(), ".nexus", "claude-cloud.json")
-        : p.startsWith("~/")
-          ? join(homedir(), p.slice(2))
-          : p,
-    ),
 });
 
 export type Config = {
@@ -109,12 +73,7 @@ export type Config = {
   leasePollMs: number;
   trustProxyHops: number;
   githubAppFile: string;
-  connectorsDir: string;
   aiFile: string;
-  searchFile: string;
-  voiceFile: string;
-  claudeCloudFile: string;
-  pushFile: string;
   ownerTimezone: string;
 };
 
@@ -153,12 +112,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, inContainer = r
     leasePollMs: e.RUNNER_LEASE_POLL_MS,
     trustProxyHops: e.TRUST_PROXY_HOPS,
     githubAppFile: e.GITHUB_APP_FILE ?? defaultGithubAppFile(),
-    connectorsDir: e.NEXUS_CONNECTORS_DIR,
     aiFile: e.NEXUS_AI_FILE,
-    searchFile: e.NEXUS_SEARCH_FILE,
-    voiceFile: e.NEXUS_VOICE_FILE,
-    claudeCloudFile: e.NEXUS_CLAUDE_CLOUD_FILE,
-    pushFile: e.NEXUS_PUSH_FILE,
     ownerTimezone: e.OWNER_TIMEZONE,
   };
 }

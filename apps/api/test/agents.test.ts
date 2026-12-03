@@ -24,7 +24,7 @@ import { createDb, type Db } from "../src/db/index.ts";
 import { createTestApp, ownerSession, type TestApp } from "./helpers/owner-session.ts";
 
 // EPIC AGT FR-AGT-06/07, FR-WKS-04/05, PRD C-04: registry, versioned profiles, resolution order, the global ceiling
-// and project scope (NFR-CNV-05). Talk pinning is in conversations.test.ts.
+// and project scope (NFR-CNV-05).
 
 const settings = (over: Partial<AgentProfileSettings> = {}): AgentProfileSettings => ({
   engine: "MESSAGES_API",

@@ -25,9 +25,6 @@ export function Sidebar({ areas, current }: { areas: Areas; current: AreaKey | "
         <AreaLinks areas={areas} current={current} />
       </div>
       <div className="flex flex-wrap items-center gap-1 border-t border-hair pt-2.5">
-        <button type="button" onClick={() => drawer("talk")} className={`${toolBtn} text-teal`}>
-          Talk
-        </button>
         <button type="button" onClick={() => drawer("settings")} className={`${toolBtn} text-ink2`}>
           Settings
         </button>
@@ -39,7 +36,7 @@ export function Sidebar({ areas, current }: { areas: Areas; current: AreaKey | "
   );
 }
 
-/** The phone's bottom navigation: Home · Inbox · Talk · Workspaces · Settings (PRD §8.4, C-06). */
+/** The phone's bottom navigation: Code · Inbox · Workspaces · Settings (PRD §8.4, C-06). */
 export function PhoneNav({
   current,
   inbox,
@@ -50,8 +47,7 @@ export function PhoneNav({
   const { keep } = useScope();
   const navigate = route.useNavigate();
   const drawer = (d: string) => void navigate({ search: { ...keep, drawer: d } });
-  // Sized by their words, then sharing what's left: five equal fifths of a 320px screen are narrower than
-  // "Workspaces".
+  // Sized by their words, then sharing what's left.
   const item =
     "flex min-h-[48px] flex-auto flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 text-[12px] font-medium";
   const dot = (on: boolean) => (
@@ -74,7 +70,7 @@ export function PhoneNav({
       aria-label="Phone"
       className="glass flex flex-none items-stretch gap-1 rounded-t-[22px] px-2 pt-1 pb-[max(6px,env(safe-area-inset-bottom))]"
     >
-      {link("Home", undefined, current === "today")}
+      {link("Code", undefined, current === "code")}
       <button
         type="button"
         aria-label={inbox.label}
@@ -94,11 +90,7 @@ export function PhoneNav({
           )}
         </span>
       </button>
-      <button type="button" onClick={() => drawer("talk")} className={`${item} text-teal`}>
-        {dot(false)}
-        Talk
-      </button>
-      {link("Workspaces", "list", current !== "today")}
+      {link("Workspaces", "list", current !== "code")}
       <button type="button" onClick={() => drawer("settings")} className={`${item} text-ink2`}>
         {dot(false)}
         Settings

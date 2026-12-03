@@ -6,6 +6,9 @@ import { RepoId } from "./github.ts";
 // run, and the owner approves that exact hash. A new issue is an external write (R2); a run on an existing issue is R1.
 
 // The run settings the draft will start with; the same bounds as CreateJobRequest DEV_ISSUE_TO_PR budget.
+/** How long a job-draft preview can be approved. */
+export const PROPOSAL_TTL_MS = 15 * 60 * 1000;
+
 export const JobDraftBudget = z.strictObject({
   maxWallClockMinutes: z.int().min(5).max(120),
   maxTurns: z.int().min(1).max(200),

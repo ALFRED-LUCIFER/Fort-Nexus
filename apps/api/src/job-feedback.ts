@@ -13,7 +13,7 @@ import { audit } from "./audit.ts";
 import type { Db, Tx } from "./db/index.ts";
 import { approvals, changesets, jobFeedback, jobs, runEvents, runners } from "./db/schema.ts";
 import { HttpError, notFound } from "./errors.ts";
-import { LEASED, createJob, getJob, moveJob, ownerActor, usesDeveloperProfile, type JobRow } from "./jobs.ts";
+import { LEASED, createJob, getJob, moveJob, ownerActor, type JobRow } from "./jobs.ts";
 import type { RunnerRow } from "./runners.ts";
 
 // Spec §5 (Keep fixing) and §6a (feedback): what the owner can say to an issue job, and how the runner picks it up.
@@ -221,9 +221,8 @@ export async function leaseContinuation(
   return { files: stored.files, note: job.ownerNote };
 }
 
-/** The Developer's model for a directly started job; a plan step's job keeps the runner's default. */
+/** The Developer's model for a job. */
 export async function leaseModel(db: Db, job: JobRow): Promise<string | undefined> {
-  if (!usesDeveloperProfile(job.idempotencyKey)) return undefined;
   const { settings } = await resolveAgentProfile(db, job.initiatorId, job.projectId, "DEVELOPER");
   return settings.model;
 }

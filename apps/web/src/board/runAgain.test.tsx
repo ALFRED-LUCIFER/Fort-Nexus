@@ -89,9 +89,6 @@ describe("run drawer: Run again", () => {
     expect(retries(calls)[0]!.body).toBeNull();
     // The new job's drawer, which says it is queued, and links back.
     expect(await screen.findByRole("link", { name: `Rerun of ${JOB_ID.slice(0, 8)}` })).toBeTruthy();
-    await waitFor(() =>
-      expect(calls.filter((c) => c.method === "GET" && c.path === "/v1/home").length).toBeGreaterThan(1),
-    );
   });
 
   it("a double click sends one key", async () => {

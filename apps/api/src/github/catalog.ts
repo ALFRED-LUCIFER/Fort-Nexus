@@ -35,19 +35,6 @@ const MAX_REPO_PAGES = 10;
 // Repository health costs two GitHub calls per repository: keep it longer, and ask for a few repositories at a time.
 const HEALTH_TTL_MS = 180_000;
 const HEALTH_CONCURRENCY = 4;
-const PRS_SINCE_PAGES = 3;
-
-/** A pull request as a lookup by creation time sees it (cloud handoff, FR-GH). */
-export type PullRequestSummary = {
-  number: number;
-  url: string;
-  title: string;
-  branch: string;
-  state: "OPEN" | "CLOSED" | "MERGED";
-  draft: boolean;
-  body: string;
-  createdAt: Date;
-};
 
 // GitHub check-run conclusions that mean the commit's CI is broken.
 const FAILED = new Set(["failure", "timed_out", "startup_failure", "action_required"]);
@@ -561,12 +548,11 @@ export function createGithubCatalog(config: GithubAppConfig, log: FastifyBaseLog
       };
     },
 
-    /** `fresh` skips the cache: for text the owner approves and NEXUS sends on (e.g. a cloud handoff). */
-    async issue(repoId: string, number: number, { fresh = false } = {}): Promise<IssueDetail> {
+    async issue(repoId: string, number: number): Promise<IssueDetail> {
       const { repo, octokit } = await repository(repoId);
       const params = { owner: repo.owner, repo: repo.name, issue_number: number };
       const missing = `Issue #${number} not found in ${repo.fullName}.`;
-      const ttl = fresh ? 0 : TTL_MS;
+      const ttl = TTL_MS;
       const { value, syncedAt } = await cached(
         `issue:${repo.id}:${number}`,
         async () => {
@@ -617,49 +603,6 @@ export function createGithubCatalog(config: GithubAppConfig, log: FastifyBaseLog
       const repo = (await repositories()).value.find((r) => r.id === repoId);
       if (!repo) throw notFound("Repository");
       return repo;
-    },
-
-    /**
-     * The repository's pull requests (any state) created at or after `since`, newest first. Up to
-     * PRS_SINCE_PAGES × 100: a handoff's window is minutes to days, never more PRs than that. Not cached: the PR
-     * appearing is what the owner waits for.
-     */
-    async pullRequestsCreatedSince(repoId: string, since: Date): Promise<PullRequestSummary[]> {
-      const { repo, octokit } = await repository(repoId);
-      const out: PullRequestSummary[] = [];
-      for (let page = 1; page <= PRS_SINCE_PAGES; page++) {
-        const res = await github(
-          () =>
-            octokit.request("GET /repos/{owner}/{repo}/pulls", {
-              owner: repo.owner,
-              repo: repo.name,
-              state: "all",
-              sort: "created",
-              direction: "desc",
-              per_page: 100,
-              page,
-            }),
-          lostAccess(repo),
-        );
-        for (const p of res.data) {
-          const createdAt = new Date(p.created_at);
-          if (createdAt < since) return out;
-          const url = httpUrl(p.html_url);
-          if (!url) continue;
-          out.push({
-            number: p.number,
-            url,
-            title: p.title,
-            branch: p.head.ref,
-            state: p.merged_at ? "MERGED" : p.state === "closed" ? "CLOSED" : "OPEN",
-            draft: p.draft === true,
-            body: p.body ?? "",
-            createdAt,
-          });
-        }
-        if (!hasNext(res.headers.link)) break;
-      }
-      return out;
     },
 
     /**

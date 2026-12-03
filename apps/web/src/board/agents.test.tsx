@@ -19,7 +19,6 @@ const T0 = "2026-10-28T10:00:00.000Z";
 const DEV_WS = project().workspaceId;
 const V_PROJECT = "0190f0a0-0000-7000-8000-0000000000a2";
 const V_WORKSPACE = "0190f0a0-0000-7000-8000-0000000000a1";
-const THREAD = "55555555-5555-4555-8555-555555555555";
 
 const settings = (over: Partial<AgentProfileSettings> = {}): AgentProfileSettings => ({
   engine: "MESSAGES_API",
@@ -217,40 +216,5 @@ describe("Settings → Agent profiles", () => {
     await waitFor(() =>
       expect(router.state.location.search).toEqual({ ws: "dev", project: PROJECT_ID, drawer: "agent:QA" }),
     );
-  });
-});
-
-describe("Talk pinned profile (FR-WKS-05)", () => {
-  const detail = (profileVersionId: string | null) => ({
-    thread: {
-      id: THREAD,
-      projectId: PROJECT_ID,
-      title: "Hello",
-      subjectJobId: null,
-      profileVersionId,
-      createdAt: T0,
-      updatedAt: T0,
-    },
-    turns: [],
-    proposals: [],
-  });
-
-  it("names the pinned Chief of Staff version, or the default", async () => {
-    base({
-      [`GET /v1/conversations/${THREAD}`]: () => json(detail(V_WORKSPACE)),
-      "GET /v1/agents/CHIEF_OF_STAFF/versions": () =>
-        json({
-          items: [version({ id: V_WORKSPACE, agent: "CHIEF_OF_STAFF", level: "WORKSPACE", version: 4 })],
-        }),
-    });
-    renderApp(`${IN_PROJECT}&drawer=talk:${THREAD}`);
-    expect(await screen.findByText("Chief of Staff v4 (workspace)")).toBeTruthy();
-  });
-
-  it("shows default when nothing was pinned", async () => {
-    const calls = base({ [`GET /v1/conversations/${THREAD}`]: () => json(detail(null)) });
-    renderApp(`${IN_PROJECT}&drawer=talk:${THREAD}`);
-    expect(await screen.findByText("Chief of Staff default")).toBeTruthy();
-    expect(calls.some((c) => c.path.endsWith("/versions"))).toBe(false);
   });
 });

@@ -1,6 +1,12 @@
-# Handoff — 2026-11-08 (Today + areas, first real runs)
+# Handoff — 2026-12-03 (Factory cleanup)
 
-Read this first in a new session, then `CLAUDE.md`, `docs/mvp-tracker.md` and `docs/p1-tracker.md`.
+## Latest (2026-12-03, Factory cleanup)
+
+Branch `chore/factory-cleanup` (tag `pre-factory-cleanup` = the tree before). The personal-assistant features were removed so the NEXUS Software Factory can be built on the engine: **read `docs/factory-cleanup.md`**. Everything below this section describes the pre-cleanup app; the Talk, Today, Cofounder, research, plans, monitoring, business, voice, push and cloud-handoff parts no longer exist. **Migration `0018` drops 31 tables on API start: back up first.**
+
+---
+
+Read this first in a new session, then `CLAUDE.md` and `docs/mvp-tracker.md`.
 
 ## Latest (2026-11-09, self-healing runs)
 

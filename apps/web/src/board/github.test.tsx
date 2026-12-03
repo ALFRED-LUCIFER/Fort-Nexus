@@ -245,9 +245,8 @@ describe("repo drawer issues", () => {
 });
 
 describe("issue drawer", () => {
-  it("shows the plain-text body and extracted criteria; Plan only waits for the plan step", async () => {
+  it("shows the plain-text body and extracted criteria", async () => {
     const calls = board(installed, { "GET /v1/repositories/101/issues/42": () => json(detail()) });
-    const user = userEvent.setup();
     renderApp(`${IN_PROJECT}&drawer=issue:101:42`);
     const drawer = await screen.findByRole("dialog");
     expect(await within(drawer).findByRole("heading", { name: "#42 Cart totals round wrong" })).toBeTruthy();
@@ -265,12 +264,6 @@ describe("issue drawer", () => {
     ).toEqual(["Rounds per currency minor unit", "No change for USD"]);
     expect(within(drawer).queryByText("Missing acceptance criteria")).toBeNull();
 
-    const plan = within(drawer).getByRole("button", { name: "Plan only" });
-    expect(plan.getAttribute("aria-disabled")).toBe("true");
-    expect(document.getElementById(plan.getAttribute("aria-describedby")!)?.textContent).toBe(
-      "Plan only arrives with the plan step.",
-    );
-    await user.click(plan);
     expect(calls.filter((c) => c.method !== "GET")).toHaveLength(0);
   });
 

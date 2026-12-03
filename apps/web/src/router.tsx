@@ -18,8 +18,8 @@ import { lastProjectScope, rememberedProject } from "./board/scope.tsx";
 export const Workspace = z.enum(["all", "dev", "business"]);
 export type Workspace = z.infer<typeof Workspace>;
 
-// The middle column's page (absent = Today); `list` is the phone's Workspaces screen, the sidebar as a page.
-export const Area = z.enum(["code", "systems", "business", "research", "agents", "plans", "list"]);
+// The middle column's page (absent = Code); `list` is the phone's Workspaces screen, the sidebar as a page.
+export const Area = z.enum(["code", "systems", "agents", "list"]);
 export type Area = z.infer<typeof Area>;
 
 // The router JSON-parses search values, so a hand-typed `q=123` arrives as a number.
@@ -30,17 +30,19 @@ const text = (max: number) =>
     .catch(undefined);
 
 // Deep-linkable state: `/?ws=dev&project=<uuid>&area=code&drawer=run:<uuid>`, `drawer=repo:<repoId>` (with issue filters),
-// `drawer=issue:<repoId>:<number>`, `drawer=inbox`, `drawer=settings`, `drawer=business`, `drawer=research` / `drawer=research:<uuid>` (one deep dive), `drawer=talk` (threads) / `drawer=talk:<uuid>` (one thread), `drawer=systems`, `drawer=incident:<uuid>`, `drawer=agent:<AgentKey>`, `drawer=plan:<uuid>`, `drawer=opp:<uuid>` (`:preview` opens on the issue preview), `drawer=jobs` (Jobs page), `drawer=newjob` (New job form), `drawer=jobdraft:<uuid>` (one job draft), `drawer=repos` (repository health), `drawer=repos:choose` (pick the project's repositories). Bad values fall back instead of erroring.
+// `drawer=issue:<repoId>:<number>`, `drawer=inbox`, `drawer=settings`, `drawer=agent:<AgentKey>`, `drawer=jobs` (Jobs page),
+// `drawer=newjob` (New job form), `drawer=jobdraft:<uuid>`, `drawer=repos` (repository health), `drawer=repos:choose`.
+// Bad values fall back instead of erroring.
 export const BoardSearch = z.object({
   ws: Workspace.optional().catch(undefined),
-  // Today (absent) or one area's page; drawers open over any of them.
+  // Code (absent) or one area's page; drawers open over any of them.
   area: Area.optional().catch(undefined),
   // The selected project of `ws` (FR-WKS-02); without one every page is a read-only aggregate.
   project: z.uuid().optional().catch(undefined),
   drawer: z
     .string()
     .regex(
-      /^(run:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|repo:[1-9]\d{0,19}|issue:[1-9]\d{0,19}:[1-9]\d{0,9}|(?:incident|plan):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|opp:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?::preview)?|agent:[a-z_]{1,32}|jobdraft:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|jobs|newjob|repos(?::choose)?|inbox|settings|business|research(?::[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?|systems|talk(?::[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?)$/i,
+      /^(run:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|repo:[1-9]\d{0,19}|issue:[1-9]\d{0,19}:[1-9]\d{0,9}|agent:[a-z_]{1,32}|jobdraft:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|jobs|newjob|repos(?::choose)?|inbox|settings)$/i,
     )
     .optional()
     .catch(undefined),
